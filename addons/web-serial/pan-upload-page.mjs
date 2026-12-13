@@ -1,0 +1,1107 @@
+import { SERIAL_WRITES_ENABLED, SOURCE_ORIGINS } from './upload-settings.mjs?v=20261028-3';
+import { SerialSession, serialErrorMessage } from './upload-serial.mjs?v=20261201-cisco-upload-1';
+import { ConsoleTranscript } from './upload-terminal.mjs?v=20261201-cisco-upload-1';
+import { PAN_CLEAN_SNAPSHOT, PAN_PAGER_PROMPT, buildPANCleanConfig, clearPANConfig, identifyPAN, inspectPANManagement, isPANCommitCommand, panPrompt, panosTrain, preparePAN, preparePANConsole, readPA440RunningXML, stagePAN } from './pan-upload-core.mjs?v=20261211-pa220-console-redraw';
+import { preparePANProfileCommands, preparePANUploadProfiles } from './pan-pa440-101.mjs?v=20261211-pa220-console-redraw';
+import { attachRackPanel } from './rack-panel.mjs?v=20261130-core-upload-1';
+import { celebrateUpload } from './upload-confetti.mjs?v=20261128-1';
+import { showCacheVerification } from './cache-verification.mjs?v=20261128-audit-1';
+import { MGT_LAPTOP_IP, mgtAddressFor, readMGTProfile } from './pan-xml-mgt.mjs?v=20261204-panos-mgt-address';
+
+const $ = id => document.getElementById(id);
+const isPA220 = document.documentElement.dataset.firewallModel === 'PA-220';
+const uploaderModel = isPA220 ? 'PA-220' : 'PA-440';
+const consoleInput = $('console-input');
+const consoleOutput = $('console-output');
+const panosCommands = $('panosCommands');
+const consoleShortcuts = panosCommands.querySelectorAll('button[data-pan-command]');
+const jobsShortcut = $('panJobsShortcut');
+const blockCommit = $('block-commit');
+const uploadMethod = $('panosMethod');
+const targetVersion = $('panosTarget');
+const xmlFormat = $('mgtXmlFormat');
+const vpnKey = $('vpnKey');
+const vpnKeyStatus = $('vpnKeyStatus');
+const params = new URLSearchParams(location.search);
+const target = params.get('device');
+const cacheRequested = params.get('source') === 'cache';
+const CACHE_TARGET_MODEL = 'PA-440';
+const clearConfigLabel = 'Clear config actief';
+const buildCleanConfigLabel = 'Schone snapshot bouwen';
+const mgtAddress = mgtAddressFor(target);
+const targetKnown = Boolean(mgtAddress);
+const serialAvailable = SERIAL_WRITES_ENABLED && Boolean(navigator.serial) && isSecureContext;
+const cacheDate = new Intl.DateTimeFormat('nl-BE', {dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Brussels'});
+const states = {
+  closed: 'Niet verbonden', choosing: 'Poort kiezen', opening: 'Verbinden',
+  open: 'Verbonden', closing: 'Poort vrijgeven', blocked: 'Poortstatus onbekend'
+};
+const loginPrompt = /^(?:[\w.-]+\s+)?(?:login|username):$/i;
+const passwordPrompt = /^(?:enter\s+)?(?:(?:a\s+)?(?:old|new|current|confirm|re-enter)\s+)?password\s*:$/i;
+const queuedPANJob = /^(?:Validate|Commit) job enqueued with jobid (\d{1,10})\.?$/i;
+const activePANCommit = /^Commit job (\d{1,10}) is in progress\b/i;
+
+class PANTranscript extends ConsoleTranscript {
+  constructor() {
+    super({showSensitive:true});
+    this.lastJobId = null;
+  }
+
+  promptForLine(line) {
+    // Some consoles redraw the previous terminator before the same manual prompt.
+    const redraw = this.mode === 'manual' && this.manualPrompt && line === this.manualPrompt.at(-1) + this.manualPrompt;
+    const prompt = panPrompt(redraw ? this.manualPrompt : line);
+    if (this.mode === 'upload' && (prompt?.user !== this.uploadIdentity?.user ||
+      prompt?.hostname !== this.uploadIdentity?.hostname)) return null;
+    return prompt;
+  }
+
+  observe(line) {
+    if (!line && !this.truncated) return;
+    this.prompt = line === this.sensitiveInput ? '' : this.promptForLine(line)?.text || '';
+    this.login = loginPrompt.test(line);
+    this.password = passwordPrompt.test(line);
+    this.more = PAN_PAGER_PROMPT.test(line);
+    if (this.login) this.lastJobId = null;
+    if (!this.protectUploadOutput && this.mode !== 'secret' && line !== this.sensitiveInput) {
+      const job = queuedPANJob.exec(line) ?? activePANCommit.exec(line);
+      if (job) this.lastJobId = job[1];
+    }
+  }
+
+  beginInput(value, options) {
+    this.manualPrompt = !options?.password && value ? this.prompt : '';
+    const continueUpload = this.mode === 'upload' && value === '';
+    const privateOutput = this.protectUploadOutput;
+    super.beginInput(value, options);
+    if (continueUpload) {
+      this.mode = 'upload';
+      this.protectUploadOutput = privateOutput;
+    } else if (!options?.password) this.mode = 'manual';
+    this.login = false;
+  }
+
+  beginUpload() {
+    const identity = this.promptForLine(this.prompt);
+    super.beginUpload();
+    this.uploadIdentity = identity;
+    this.login = false;
+  }
+
+  visibleLine(line, partial = false) {
+    if (this.truncated) return this.protectUploadOutput ? '' : '[Console-uitvoer ingekort]';
+    if (!line || line === this.sensitiveInput) return '';
+    const prompt = this.promptForLine(line)?.text;
+    if (this.mode === 'upload' && !prompt && panPrompt(line)) return '';
+    if (passwordPrompt.test(line)) return 'Password:';
+    if (this.protectUploadOutput || this.mode === 'secret') return prompt || '';
+    if (partial && !prompt && !loginPrompt.test(line) && !PAN_PAGER_PROMPT.test(line)) return '';
+    const promptEnd = line.search(/[>#]/);
+    const echo = promptEnd > 0 && panPrompt(line.slice(0, promptEnd + 1))
+      ? line.slice(promptEnd + 1).trimStart() : line;
+    if (echo && this.commandEchoLines.some(command => command.startsWith(echo))) return '';
+    return line;
+  }
+}
+
+let session = null;
+let consoleState = 'closed';
+let transcript = new PANTranscript();
+let enteringPassword = false;
+let writingManually = false;
+let operation = null;
+let checkedDevice = null;
+let cachedSource = null;
+let cancelCacheRequest = null;
+let leaving = false;
+let rackPanel = null;
+let rackPromptRequested = false;
+let mgtProfile = null;
+let mgtXml = null;
+let downloadingXml = false;
+let vpnKeyState = null;
+const mgtMode = () => !isPA220 && uploadMethod.value === 'mgt';
+const convertXml = () => rackPanel?.panosXML101 && xmlFormat.value === 'pan101';
+const selectedProfile = () => cachedSource?.profiles.find(profile => profile.id === targetVersion.value);
+if (mgtAddress) $('mgtOpen').href = `https://${mgtAddress}/`;
+$('mgtLaptopAddress').textContent = `${MGT_LAPTOP_IP}/24`;
+
+function status(message, phase = 'waiting', label = 'Wacht op console') {
+  $('app').dataset.phase = phase;
+  $('phase-badge').textContent = label;
+  $('uploadStatus').textContent = message;
+  $('uploadStatus').classList.toggle('error', phase === 'error' || phase === 'stopped');
+}
+
+function progress(count, total, finished = false) {
+  const percent = total ? Math.min(finished ? 100 : 99, Math.floor(count / total * 100)) : 0;
+  $('uploadProgress').value = percent;
+  $('uploadValue').textContent = `${percent}%`;
+}
+
+function clearReview() {
+  $('configPreview').textContent = '';
+  $('configPreview').hidden = true;
+  $('previewDetails').open = false;
+  $('previewDetails').hidden = true;
+  $('configCount').textContent = 'Nog geen opdrachten klaargezet.';
+}
+
+function showPrepared({commands, vpnGateway}) {
+  const count = commands.length + (vpnGateway ? 1 : 0);
+  $('configCount').textContent = `${count} ${count === 1 ? 'opdracht' : 'opdrachten'} klaargezet.` +
+    (vpnGateway ? ' Inclusief één VPN-opdracht die bij verzending wordt ingevuld.' : '');
+  $('configPreview').textContent = commands.join('\n');
+  $('configPreview').hidden = false;
+  $('previewDetails').hidden = false;
+  progress(0, commands.length);
+}
+
+function showVPNKeyStatus(message = '') {
+  vpnKeyStatus.textContent = message;
+  vpnKeyStatus.hidden = !message;
+}
+
+function clearVPNKey() {
+  vpnKeyState = null;
+  vpnKey.value = '';
+  showVPNKeyStatus();
+}
+
+async function prefillVPNKey() {
+  const profile = selectedProfile();
+  if (!profile?.vpnGateway || mgtMode() || leaving || vpnKeyState) return;
+  if (!rackPanel?.readVPNKey) {
+    vpnKeyState = {manual:true};
+    showVPNKeyStatus(rackPanel ? 'Ververs GNS3 en open Upload config opnieuw voor automatisch ophalen.' : '');
+    render();
+    return;
+  }
+  const request = vpnKeyState = {};
+  showVPNKeyStatus('VPN-sleutel ophalen…');
+  render();
+  const key = await rackPanel.readVPNKey(profile.vpnGateway, cachedSource.capturedAt).catch(() => null);
+  if (vpnKeyState !== request) return;
+  vpnKeyState = key ? {key} : {manual:true};
+  showVPNKeyStatus(key ? '' : 'Vul de VPN-sleutel zelf in.');
+  render();
+}
+
+vpnKey.oninput = () => showVPNKeyStatus();
+
+function showCachedProfile() {
+  const profile = selectedProfile();
+  if (!profile) return;
+  $('target-profile').textContent = `Doel ${displayedModel(profile)} met PAN-OS ${profile.train}`;
+  $('panosTargetNote').textContent = profile.note ?? '';
+  $('panosTargetNote').hidden = !profile.note;
+  if (profile.commands?.length) {
+    showPrepared(profile);
+    status('Bekijk de klaargezette regels en meld je aan op de USB-console.', 'ready', 'Regels klaargezet');
+  } else {
+    clearReview();
+    progress(0, 0);
+    status(`Voor PAN-OS ${profile.train} vraagt deze Configcache-kopie een nieuwe beoordeling.`, 'error', 'Vertaling ontbreekt');
+  }
+  if (consoleState === 'open' && !operation) showPromptHint();
+  render();
+  void prefillVPNKey();
+}
+
+function render() {
+  const open = consoleState === 'open';
+  const idle = !operation && !writingManually && !leaving;
+  const manual = open && idle;
+  const prompt = panPrompt(transcript.prompt);
+  const promptReady = !rackPanel || (open && rackPromptRequested && rackPanel.allowsHostname(prompt?.hostname));
+  enteringPassword = transcript.password || (enteringPassword && consoleInput.value !== '');
+  const canRead = manual && Boolean(prompt) && !transcript.more && !enteringPassword && promptReady;
+  const canCheck = canRead && prompt.mode === 'operational';
+  const showMgt = mgtMode();
+  const prepared = Boolean(selectedProfile()?.commands?.length);
+  const vpnGateway = selectedProfile()?.vpnGateway;
+  const manualVPNKey = Boolean(vpnGateway && vpnKeyState?.manual);
+  const waitingForVPNKey = vpnGateway && !vpnKeyState?.key && !manualVPNKey;
+  $('app').dataset.portState = consoleState;
+  $('console-state').textContent = states[consoleState];
+  $('console-mode').textContent = operation && open ? operation.label : open ? 'Handmatige invoer' : 'Inactief';
+  $('console-connect').textContent = open ? 'Verbreken' : 'Verbinden';
+  $('console-connect').disabled = leaving || !serialAvailable || operation !== null || writingManually ||
+    (consoleState !== 'closed' && !open);
+  $('baud').disabled = consoleState !== 'closed';
+  $('console-prompt').textContent = enteringPassword ? 'Password:' : transcript.prompt || '—';
+  consoleInput.placeholder = enteringPassword ? 'Wachtwoord' : 'Commando of reactie';
+  consoleInput.disabled = !manual || transcript.more;
+  $('console-enter').disabled = consoleInput.disabled;
+  $('console-interrupt').disabled = !manual;
+  const jobsCommand = `${prompt?.mode === 'configuration' ? 'run ' : ''}show jobs ${transcript.lastJobId ? `id ${transcript.lastJobId}` : 'all'}`;
+  if (jobsShortcut.dataset.panCommand !== jobsCommand) {
+    jobsShortcut.dataset.panCommand = jobsCommand;
+    jobsShortcut.textContent = jobsCommand;
+  }
+  for (const button of consoleShortcuts) button.disabled = !canRead || (button !== jobsShortcut && prompt.mode !== button.dataset.panMode);
+  blockCommit.disabled = !idle || (!open && consoleState !== 'closed');
+  $('console-more').hidden = !manual || !transcript.more || transcript.mode === 'upload';
+  $('checkDevice').hidden = showMgt;
+  $('checkDevice').disabled = !canCheck;
+  $('clearConfig').disabled = !canCheck || downloadingXml;
+  $('buildCleanConfig').disabled = isPA220 || !canCheck || downloadingXml;
+  const clearingConfig = operation?.label === clearConfigLabel || operation?.label === buildCleanConfigLabel;
+  $('clearConfigStop').hidden = !clearingConfig;
+  $('physicalDevice').textContent = checkedDevice
+    ? `${checkedDevice.hostname} · ${checkedDevice.model} · PAN-OS ${checkedDevice.version} · Serienummer ${checkedDevice.serial}`
+    : 'Fysieke firewall nog niet gecontroleerd.';
+  $('target-control').hidden = !cachedSource;
+  targetVersion.disabled = !cachedSource || operation !== null || leaving;
+  $('vpnKeyControl').hidden = !manualVPNKey;
+  $('vpnKeyGateway').textContent = vpnGateway ?? '';
+  vpnKey.disabled = !manualVPNKey || operation !== null || leaving;
+  $('candidateUploadHelp').hidden = !prepared || selectedProfile().id === 'native';
+  const upload = $('upload');
+  const uploadLabel = blockCommit.checked ? 'Naar candidate uploaden' : 'Uploaden en activeren';
+  if (upload.textContent !== uploadLabel) upload.textContent = uploadLabel;
+  upload.disabled = !targetKnown || !canCheck || !prepared || Boolean(waitingForVPNKey);
+  $('stop').hidden = operation === null || clearingConfig;
+  $('stop').textContent = operation?.label === 'Toestel controleren' ? 'Controle stoppen' : 'Upload stoppen';
+  $('panosMethodLabel').hidden = isPA220 || !targetKnown;
+  uploadMethod.disabled = operation !== null || downloadingXml || leaving;
+  $('serialIntro').hidden = showMgt;
+  $('mgtIntro').hidden = !showMgt;
+  $('phase-badge').hidden = showMgt;
+  $('serialTransfer').hidden = showMgt;
+  $('mgtTransfer').hidden = !showMgt;
+  $('mgtCheck').disabled = !targetKnown || !showMgt || !canRead || downloadingXml;
+  $('mgtStage').disabled = !showMgt || !canRead || !mgtProfile?.commands.length;
+  $('mgtStop').hidden = operation === null || clearingConfig;
+  $('mgtChanges').hidden = !mgtProfile?.commands.length;
+  $('mgtNetwork').hidden = !mgtProfile?.ready;
+  $('mgtOpen').hidden = !mgtProfile?.ready || mgtProfile.link !== 'up' || operation !== null;
+  $('mgtXmlFormatLabel').hidden = !rackPanel?.panosXML101;
+  xmlFormat.disabled = downloadingXml || operation !== null || leaving;
+  $('mgtDownload').disabled = !showMgt || !rackPanel?.downloadPanosXML || downloadingXml || operation !== null || leaving;
+
+  const serialStep = operation?.label === 'Upload actief' || $('app').dataset.phase === 'done' ? 'upload' :
+    !open ? 'connect' : cachedSource && canCheck && prepared ? 'upload' : !checkedDevice ? 'check' : !prepared ? 'prepare' : 'upload';
+  const step = showMgt ? (!mgtXml?.metadata ? 'connect' : mgtXml.metadata.sourceVersion ? 'upload' : !mgtProfile ? 'check' :
+    $('mgtImportHelp').hidden ? 'prepare' : 'upload') : serialStep;
+  $('step-connect').textContent = showMgt ? 'XML downloaden' : 'Verbinden';
+  $('step-check').textContent = showMgt ? 'MGT controleren' : 'Toestel controleren';
+  $('step-prepare').textContent = showMgt ? 'XML vergelijken' : 'Regels bekijken';
+  $('step-upload').textContent = showMgt ? 'Openen via MGT' : 'Uploaden';
+  for (const key of ['connect', 'check', 'prepare', 'upload']) {
+    if (key === step) $(`step-${key}`).setAttribute('aria-current', 'step');
+    else $(`step-${key}`).removeAttribute('aria-current');
+  }
+
+  const output = transcript.text;
+  if (consoleOutput.textContent !== output) {
+    const follow = consoleOutput.scrollHeight - consoleOutput.scrollTop - consoleOutput.clientHeight < 30;
+    consoleOutput.textContent = output;
+    if (follow) consoleOutput.scrollTop = consoleOutput.scrollHeight;
+  }
+  rackPanel?.update();
+}
+
+function consoleMessage(message) {
+  const element = $('console-message');
+  if (element.textContent !== message) element.textContent = message;
+}
+
+function mgtMessage(message, error = false) {
+  const readout = $('mgtReadout');
+  readout.textContent = message;
+  readout.classList.toggle('error', error);
+}
+
+function reviewMgtXml() {
+  const result = $('mgtXmlStatus');
+  const check = $('mgtXmlCheck');
+  const metadata = mgtXml?.metadata;
+  const errors = {
+    cache_updating: 'Configcache haalt een nieuwere kopie op. Probeer straks opnieuw.',
+    cache_empty: 'Configcache heeft nog geen opgeslagen XML voor dit toestel.',
+    access_denied: 'Meld je opnieuw aan bij GNS3 om XML te downloaden.',
+    invalid_token: 'Meld je opnieuw aan bij GNS3 om XML te downloaden.',
+    xml_invalid: 'Configcache gaf geen geldige PAN-OS-configuratie-XML.',
+    xml_device_mismatch: 'De XML bevat de naam van een andere firewall.',
+    xml_target_invalid: 'De PA-440 leverde geen bruikbare actieve PAN-OS 10.1-configuratie met lokale beheeraccounts.',
+    xml_target_offline: 'Verbind de USB-console van de PA-440 en meld je aan. De download leest de actieve beheerinstellingen uit.',
+    xml_source_changed: 'De cachekopie is gewijzigd. Open Upload config opnieuw om de nieuwste kopie te beoordelen.',
+    xml_source_review: 'Voor deze kopie is eerst een nieuwe controle van de PAN-OS 10.1-vertaling nodig.',
+    xml_source_version: 'Deze omzetting verwacht een Configcache-kopie uit PAN-OS 11.2.',
+    xml_placeholders: 'De bron-XML bevat afgeschermde of oningevulde waarden.',
+    xml_incompatible: 'De cachekopie bevat poorten of een IPsec-modus buiten dit PA-440-profiel.',
+    xml_secret_format: 'De bron bevat sleutelvelden waarvan het versleutelingsformaat voor deze omzetting onbevestigd is.',
+    xml_mixed_keys: 'De PA-440 heeft bestaande versleutelde velden. Controleer de master keys voordat je beide configuraties combineert.',
+    timeout: 'GNS3 antwoordde niet op tijd. Probeer opnieuw.',
+  };
+  result.classList.toggle('error', Boolean(mgtXml?.error));
+  check.hidden = !metadata;
+  check.classList.remove('error');
+  $('mgtImportHelp').hidden = true;
+  showCacheVerification($('mgtXmlVerification'), metadata?.verification, Boolean(metadata));
+  if (!metadata) {
+    let message = rackPanel?.downloadPanosXML ? 'De laatst bewaarde XML blijft lokaal op je computer.' :
+      'Open Upload config opnieuw vanuit GNS3 voor de XML-download.';
+    if (downloadingXml) message = convertXml() ? 'Actieve PA-440-configuratie uitlezen en XML omzetten…' : 'XML ophalen uit Configcache…';
+    else if (mgtXml?.message) message = mgtXml.message;
+    else if (mgtXml?.error) message = Object.hasOwn(errors, mgtXml.error) ? errors[mgtXml.error] :
+      'De XML kon niet worden gedownload. Open Upload config opnieuw vanuit GNS3.';
+    else if (convertXml()) message = 'De download zet de cachekopie om met de actieve 10.1-configuratie van de PA-440 via USB.';
+    result.textContent = message;
+    return;
+  }
+  result.textContent = `XML voor ${target} gedownload · XML-schema ${metadata.version} · ${cacheDate.format(new Date(metadata.capturedAt))}.`;
+  if (metadata.sourceVersion) {
+    result.textContent = `XML voor ${target} gedownload · PAN-OS ${metadata.sourceVersion} → ${metadata.version} · ${cacheDate.format(new Date(metadata.capturedAt))}.`;
+    check.textContent = 'De XML gebruikt de beheerpoortinstellingen en lokale accounts van de PA-440.' +
+      (metadata.standardMgt ? '' : ' Gebruik het huidige beheeradres van je PA-440.') +
+      (metadata.protectedCredentials ? ' PAN-OS kan bij het laden om de master key van de bron vragen voor VPN en SNMPv3.' : '');
+    $('mgtImportHelp').hidden = false;
+    return;
+  }
+  const physical = mgtProfile?.device.version;
+  if (metadata.placeholders) {
+    check.textContent = 'De XML bevat afgeschermde of oningevulde waarden. Vul die vóór import in.';
+  } else if (physical && panosTrain(physical) !== panosTrain(metadata.version)) {
+    check.textContent = `Versieverschil. XML-schema ${metadata.version}. De PA-440 draait PAN-OS ${physical}. Gebruik een doel-XML voor ${panosTrain(physical)}.`;
+  } else if (!metadata.standardMgt) {
+    check.textContent = 'De XML bevat afwijkende MGT-instellingen. Controleer het beheeradres en HTTPS vóór import.';
+  } else if (!physical) {
+    check.textContent = 'XML-structuur en toestelnaam gecontroleerd. Controleer MGT via USB om firmware te vergelijken.';
+    return;
+  } else if (!mgtProfile.ready) {
+    check.textContent = 'De PAN-OS-reeks komt overeen. Rond de MGT-voorbereiding op de PA-440 af.';
+    return;
+  } else {
+    check.textContent = 'De PAN-OS-reeks en de standaard MGT-instellingen komen overeen. Valideer de XML in PAN-OS.';
+    $('mgtImportHelp').hidden = false;
+    return;
+  }
+  check.classList.add('error');
+}
+
+function setMgtProfile(profile, message, error = false) {
+  mgtProfile = profile;
+  $('mgtPlan').textContent = profile?.commands.join('\n') ?? '';
+  mgtMessage(message, error);
+  reviewMgtXml();
+}
+
+function invalidateMgtProfile() {
+  if (!mgtProfile) return;
+  setMgtProfile(null, 'Controleer MGT opnieuw via de USB-console.');
+}
+
+function showPromptHint() {
+  if (transcript.password || enteringPassword) consoleMessage('Voer het wachtwoord van de fysieke firewall in.');
+  else if (transcript.login) consoleMessage('Meld je aan op de fysieke firewall.');
+  else if (transcript.more) consoleMessage(transcript.mode === 'upload'
+    ? 'Gebruik Ctrl+C om terug te keren naar de prompt.'
+    : 'Klik op Volgende pagina of onderbreek de uitvoer.');
+  else if (rackPanel && !rackPromptRequested) {
+    consoleMessage('Controleer de consolekabel en druk op Enter voor de toestelprompt.');
+  } else if (rackPanel?.hostnameState(panPrompt(transcript.prompt)?.hostname) === 'other') {
+    consoleMessage('De console toont een ander racktoestel. Controleer de kabel en druk opnieuw op Enter.');
+  } else if (mgtMode() && transcript.prompt) {
+    consoleMessage('De toestelprompt is klaar. Klik op MGT controleren via USB.');
+  } else if (panPrompt(transcript.prompt)?.mode === 'configuration') {
+    consoleMessage('Je staat in de configuratiemodus. Bekijk of valideer de candidate. Gebruik exit voor een nieuwe toestelcontrole.');
+  } else if (transcript.prompt && selectedProfile()?.commands?.length) {
+    consoleMessage('De operationele prompt is klaar. De identiteit en candidate worden bij de upload gecontroleerd.');
+  } else if (transcript.prompt) consoleMessage(checkedDevice
+    ? 'De fysieke identiteit is gecontroleerd. Bekijk de regels en de fysieke gegevens voor je uploadt.'
+    : 'De operationele prompt is klaar. Klik op Toestel controleren.');
+  else consoleMessage('Druk op Enter om de prompt op te vragen.');
+}
+
+function finishClose(owned, result, message) {
+  if (session !== owned || leaving) return;
+  consoleState = result.complete ? 'closed' : result.pending ? 'closing' : 'blocked';
+  if (result.complete) session = null;
+  const explanation = result.complete ? '' : result.pending
+    ? ' De COM-poort wordt nog vrijgegeven.'
+    : ' De COM-poort kon niet aantoonbaar worden gesloten. Controleer de kabel en sluit dit venster.';
+  consoleMessage(message + explanation);
+  render();
+}
+
+async function closeConsole(owned, message) {
+  if (session !== owned || ['closing', 'blocked'].includes(consoleState)) return;
+  consoleState = 'closing';
+  checkedDevice = null;
+  invalidateMgtProfile();
+  consoleInput.value = '';
+  render();
+  const result = await owned.close();
+  finishClose(owned, result, message);
+  if (result.pending) void owned.closed.then(late => finishClose(owned, late, message));
+}
+
+function consoleEvents(owner) {
+  return {
+    onData(value) {
+      if (session !== owner() || leaving || !['opening', 'open'].includes(consoleState)) return;
+      transcript.feed(value);
+      const prompt = panPrompt(transcript.prompt);
+      if (checkedDevice && (transcript.login || transcript.password ||
+        (prompt && checkedDevice.hostname.toLowerCase() !== prompt.hostname.toLowerCase()))) checkedDevice = null;
+      if (mgtProfile && (transcript.login || transcript.password ||
+        (prompt && mgtProfile.device.hostname.toLowerCase() !== prompt.hostname.toLowerCase()))) invalidateMgtProfile();
+      if (consoleState === 'open' && !operation) showPromptHint();
+      render();
+    },
+    onDisconnect(error) {
+      const owned = owner();
+      if (session === owned && !leaving) void closeConsole(owned, serialErrorMessage(error));
+    }
+  };
+}
+
+$('console-connect').onclick = async event => {
+  if (!event.isTrusted || $('console-connect').disabled) return;
+  if (consoleState === 'open') {
+    await closeConsole(session, 'Consoleverbinding verbroken.');
+    return;
+  }
+
+  const baudRate = Number($('baud').value);
+  consoleState = 'choosing';
+  consoleMessage('Kies de USB-consolepoort van je fysieke firewall.');
+  render();
+  let owned;
+  try {
+    const port = await (rackPanel ? rackPanel.requestPort() : navigator.serial.requestPort());
+    if (leaving) return;
+    transcript = new PANTranscript();
+    rackPromptRequested = false;
+    const callbacks = consoleEvents(() => owned);
+    owned = rackPanel ? rackPanel.createSession(port, baudRate, callbacks) : new SerialSession(port, callbacks);
+    session = owned;
+    consoleState = 'opening';
+    consoleMessage('USB-console openen…');
+    render();
+    await owned.open({ baudRate, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+    if (session !== owned || consoleState !== 'opening' || leaving) return;
+    consoleState = 'open';
+    showPromptHint();
+    render();
+    consoleInput.focus();
+  } catch (error) {
+    if (leaving) return;
+    const message = serialErrorMessage(error);
+    if (owned) await closeConsole(owned, message);
+    else {
+      consoleState = 'closed';
+      consoleMessage(message);
+      render();
+    }
+  }
+};
+
+function recordConsoleWrite(command, options) {
+  const record = transcript.prepareCommand(command, options);
+  if (!record) return;
+  return () => {
+    record();
+    render();
+  };
+}
+
+async function writeManual(value, input = '', password = false) {
+  if (consoleState !== 'open' || operation || writingManually || leaving || !session) return;
+  const owned = session;
+  writingManually = true;
+  if (rackPanel && value.endsWith('\r')) rackPromptRequested = true;
+  if (input !== '') {
+    checkedDevice = null;
+    invalidateMgtProfile();
+  }
+  const isCommand = !password && Boolean(transcript.prompt);
+  transcript.beginInput(input, { password });
+  const onWritten = isCommand ? recordConsoleWrite(input) : undefined;
+  consoleInput.value = '';
+  render();
+  try {
+    await owned.sendInput(value, {onWritten});
+  } catch (error) {
+    if (consoleState === 'open') await closeConsole(owned, serialErrorMessage(error));
+  } finally {
+    writingManually = false;
+    if (!leaving && session === owned && consoleState === 'open') {
+      if (transcript.prompt || transcript.password || transcript.more || transcript.login) showPromptHint();
+      else consoleMessage('Wachten op antwoord van de fysieke console.');
+    }
+    render();
+    if (!consoleInput.disabled) consoleInput.focus();
+  }
+}
+
+function submitManual() {
+  if (consoleInput.disabled) return;
+  const input = consoleInput.value;
+  if (blockCommit.checked && !transcript.login && !enteringPassword) {
+    if (isPANCommitCommand(input)) {
+      consoleInput.value = '';
+      consoleMessage('Commit geblokkeerd. Schakel Commit blokkeren uit om handmatig te committen.');
+      consoleInput.focus();
+      return;
+    }
+    if (/[\x00-\x08\x0a-\x1f\x7f-\x9f]/.test(input)) {
+      consoleMessage('Verwijder de stuurtekens uit de console-invoer.');
+      return;
+    }
+  }
+  void writeManual(input + '\r', input, enteringPassword);
+}
+
+$('console-form').onsubmit = event => event.preventDefault();
+$('console-enter').onclick = event => {
+  if (event.isTrusted) submitManual();
+};
+$('console-more').onclick = event => {
+  if (event.isTrusted && transcript.more) void writeManual(' ');
+};
+$('console-interrupt').onclick = event => {
+  if (event.isTrusted) void writeManual('\x03');
+};
+panosCommands.onclick = event => {
+  const button = event.target.closest('button[data-pan-command]');
+  if (!event.isTrusted || !button || button.disabled) return;
+  consoleInput.value = button.dataset.panCommand;
+  submitManual();
+};
+blockCommit.addEventListener('change', render);
+consoleInput.onkeydown = event => {
+  if (!event.isTrusted || event.isComposing) return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    submitManual();
+  } else if (event.ctrlKey && !event.altKey && !event.metaKey &&
+    event.key.toLowerCase() === 'c' && consoleInput.selectionStart === consoleInput.selectionEnd) {
+    event.preventDefault();
+    void writeManual('\x03');
+  }
+};
+
+targetVersion.onchange = () => {
+  clearVPNKey();
+  if (!targetVersion.disabled && !leaving) showCachedProfile();
+};
+
+async function runConsole(label, action) {
+  const owned = session;
+  const prompt = transcript.prompt;
+  const controller = new AbortController();
+  operation = { controller, label };
+  transcript.beginUpload();
+  consoleInput.value = '';
+  consoleMessage('Handmatige invoer komt terug zodra deze consolebewerking klaar is.');
+  render();
+  try {
+    const exchange = (command, options) => owned.exchange(command, {
+      ...options,
+      onWritten: recordConsoleWrite(command, {sensitive:/^(?:run )?show config candidate$|^show config running(?:$| xpath )/.test(command)}),
+    });
+    await action(exchange, controller.signal, prompt);
+  } finally {
+    transcript.endUpload();
+    operation = null;
+    if (leaving) return;
+    if (consoleState === 'open') showPromptHint();
+    render();
+    if (!consoleInput.disabled) consoleInput.focus();
+  }
+}
+
+function operationError(error) {
+  const message = typeof error?.code === 'string' && error.code.startsWith('PAN_')
+    ? error.message : 'De consolebewerking is onderbroken.';
+  if (error?.code === 'PAN_PAGER') return `${message} Gebruik Ctrl+C om terug te keren naar de prompt.`;
+  return message;
+}
+
+uploadMethod.onchange = () => {
+  if (uploadMethod.disabled) return;
+  if (consoleState === 'open') showPromptHint();
+  render();
+  if (mgtMode()) clearVPNKey();
+  else void prefillVPNKey();
+};
+
+xmlFormat.onchange = () => {
+  mgtXml = null;
+  reviewMgtXml();
+  render();
+};
+
+$('mgtDownload').onclick = async event => {
+  if (!event.isTrusted || $('mgtDownload').disabled) return;
+  const converting = Boolean(convertXml());
+  if (converting && ($('mgtCheck').disabled || !cachedSource?.profiles.find(profile => profile.id === 'pan101')?.commands?.length)) {
+    mgtXml = {error:$('mgtCheck').disabled ? 'xml_target_offline' : 'xml_source_review'};
+    reviewMgtXml();
+    return;
+  }
+  downloadingXml = true;
+  mgtXml = null;
+  reviewMgtXml();
+  render();
+  try {
+    let response;
+    if (converting) {
+      let basis;
+      await runConsole('PA-440 XML uitlezen', async (exchange, signal, prompt) => {
+        const {device, xml} = await readPA440RunningXML(exchange, prompt, {signal});
+        if (leaving || signal.aborted || consoleState !== 'open') return;
+        if (!rackPanel.allowsHostname(device.hostname)) {
+          response = {error:'xml_target_invalid'};
+          return;
+        }
+        checkedDevice = device;
+        basis = {xml, version:device.version, hostname:device.hostname, capturedAt:cachedSource.capturedAt};
+      });
+      if (basis && !leaving) response = await rackPanel.downloadPanosXML(basis);
+    } else {
+      response = await rackPanel.downloadPanosXML();
+    }
+    if (leaving) return;
+    const {metadata, error} = response ?? {};
+    const valid = metadata && panosTrain(metadata.version) && typeof metadata.capturedAt === 'string' &&
+      Number.isFinite(Date.parse(metadata.capturedAt)) && typeof metadata.standardMgt === 'boolean' &&
+      typeof metadata.placeholders === 'boolean' &&
+      (!converting || (panosTrain(metadata.version) === '10.1' && panosTrain(metadata.sourceVersion) === '11.2' &&
+        typeof metadata.protectedCredentials === 'boolean'));
+    mgtXml = valid ? {metadata} : {error:error ?? 'cache_failed'};
+  } catch (error) {
+    if (!leaving) mgtXml = {error:'cache_failed', message:converting ? operationError(error) : undefined};
+  } finally {
+    if (!leaving) {
+      downloadingXml = false;
+      reviewMgtXml();
+      render();
+    }
+  }
+};
+
+$('mgtCheck').onclick = event => {
+  if (!event.isTrusted || $('mgtCheck').disabled) return;
+  setMgtProfile(null, 'Fysieke PA-440 en actieve beheerpoort uitlezen…');
+  void runConsole('MGT controleren', async (exchange, signal, prompt) => {
+    try {
+      const profile = readMGTProfile(await inspectPANManagement(exchange, prompt, {signal}), target);
+      if (leaving || signal.aborted || consoleState !== 'open') return;
+      checkedDevice = profile.device;
+      const ip = profile.ip ? `MGT ${profile.ip}${profile.mask === '255.255.255.0' ? '/24' : ''}` : 'MGT zonder IPv4-adres';
+      const link = profile.link === 'up' ? 'actief' : 'down';
+      const details = `${ip} · Ethernet-link ${link} · HTTPS ${profile.https ? 'aan' : 'uit'}`;
+      const suffix = profile.laptopAllowed ? '' : ` Het laptopadres ${MGT_LAPTOP_IP} valt buiten de toegelaten beheeradressen.`;
+      setMgtProfile(profile, details + suffix, !profile.laptopAllowed);
+    } catch (error) {
+      if (!leaving) mgtMessage(signal.aborted ? 'MGT-controle gestopt.' : operationError(error), true);
+    }
+  });
+};
+
+$('mgtStage').onclick = event => {
+  if (!event.isTrusted || $('mgtStage').disabled || !mgtProfile?.commands.length) return;
+  const reviewed = mgtProfile;
+  setMgtProfile(null, 'Standaard MGT klaarzetten in de candidate…');
+  void runConsole('MGT klaarzetten', async (exchange, signal, prompt) => {
+    try {
+      const current = readMGTProfile(await inspectPANManagement(exchange, prompt, {signal}), target);
+      if (current.device.serial !== reviewed.device.serial || current.device.hostname !== reviewed.device.hostname ||
+          current.device.version !== reviewed.device.version || current.commands.join('\n') !== reviewed.commands.join('\n')) {
+        mgtMessage('De firewall of de MGT-instellingen zijn gewijzigd. Controleer MGT opnieuw.', true);
+        return;
+      }
+      const {validated} = await stagePAN(reviewed.commands, exchange, {
+        expectedDevice:reviewed.device, requiredModel:CACHE_TARGET_MODEL, requiredTrain:panosTrain(reviewed.device.version), signal,
+        validateAfterStage:true,
+        onValidation: () => { if (!leaving) mgtMessage('De PA-440 valideert de MGT-instellingen…'); },
+      });
+      if (!leaving) mgtMessage(validated
+        ? 'MGT staat klaar in de candidate en is gevalideerd. Activeer de instellingen met een handmatige commit en controleer MGT opnieuw.'
+        : 'De candidate komt al overeen met de actieve configuratie. Controleer MGT opnieuw.');
+    } catch (error) {
+      if (!leaving) mgtMessage(signal.aborted ? 'MGT-bewerking gestopt.' : operationError(error), true);
+    }
+  });
+};
+
+$('checkDevice').onclick = event => {
+  if (!event.isTrusted || $('checkDevice').disabled) return;
+  checkedDevice = null;
+  if (targetKnown) status('Fysieke firewall uitlezen…', 'checking', 'Toestel controleren');
+  void runConsole('Toestel controleren', async (exchange, signal, prompt) => {
+    try {
+      await preparePANConsole(exchange, prompt, {signal});
+      const identity = await identifyPAN(exchange, {signal, identityPrompt:isPA220 ? prompt : undefined});
+      if (leaving || signal.aborted || consoleState !== 'open') return;
+      checkedDevice = identity;
+      if (targetKnown) status('Vergelijk de fysieke gegevens met het gekozen GNS3-toestel.', 'ready', 'Toestel gecontroleerd');
+    } catch (error) {
+      if (leaving || !targetKnown) return;
+      if (signal.aborted) status('Toestelcontrole gestopt.', 'stopped', 'Gestopt');
+      else status(operationError(error), 'error', 'Controle onderbroken');
+    }
+  });
+};
+
+function confirmClearConfig(device, signal, build) {
+  const dialog = $('clearConfigConfirm');
+  $('clearConfigTarget').textContent = `${device.hostname} · ${device.model} · Serienummer ${device.serial}`;
+  $('clearConfigTitle').textContent = build ? 'Blanco XML maken en activeren?' : 'Clear config uitvoeren?';
+  $('clearConfigEffect').textContent = build
+    ? `Dit maakt of overschrijft ${PAN_CLEAN_SNAPSHOT}.xml met een schone beheerbasis en activeert die na validatie. De beheerpoort krijgt 192.168.1.1 en het netwerkverkeer kan worden onderbroken. Je geeft deze commit eenmalig vrij.`
+    : `Dit laadt ${PAN_CLEAN_SNAPSHOT} en activeert die na validatie. De actieve configuratie wordt vervangen en netwerkverkeer kan worden onderbroken. Je geeft deze commit eenmalig vrij.`;
+  $('clearConfigSubmit').textContent = build ? 'Bouwen en activeren' : 'Laden en activeren';
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+  return new Promise(resolve => {
+    const cancel = () => dialog.close('cancel');
+    signal.addEventListener('abort', cancel, {once:true});
+    dialog.addEventListener('close', () => {
+      signal.removeEventListener('abort', cancel);
+      resolve(dialog.returnValue === 'clear' && !signal.aborted);
+    }, {once:true});
+  });
+}
+
+function runCleanConfig(event, build) {
+  const button = $(build ? 'buildCleanConfig' : 'clearConfig');
+  if (!event.isTrusted || button.disabled) return;
+  const message = (text, error = false) => {
+    $('clearConfigStatus').textContent = text;
+    $('clearConfigStatus').classList.toggle('error', error);
+  };
+  message('Fysieke firewall uitlezen…');
+  void runConsole(build ? buildCleanConfigLabel : clearConfigLabel, async (exchange, signal, prompt) => {
+    let confirmed = false;
+    let committing = false;
+    try {
+      await preparePANConsole(exchange, prompt, {signal});
+      const identityPrompt = isPA220 ? prompt : undefined;
+      const expectedDevice = await identifyPAN(exchange, {signal, identityPrompt});
+      if (leaving || signal.aborted || consoleState !== 'open') return;
+      if (expectedDevice.hostname.toLowerCase() !== panPrompt(prompt)?.hostname.toLowerCase() ||
+          (rackPanel && !rackPanel.allowsHostname(expectedDevice.hostname))) {
+        throw Object.assign(Error('De fysieke firewall is intussen gewijzigd. Controleer de kabel en de toestelprompt.'), {code:'PAN_IDENTITY'});
+      }
+      checkedDevice = expectedDevice;
+      confirmed = await confirmClearConfig(expectedDevice, signal, build);
+      if (!confirmed) {
+        if (!leaving) message(build ? 'Bouwen geannuleerd.' : 'Clear config geannuleerd.');
+        return;
+      }
+      const onStage = stage => {
+        if (stage === 'load' || stage === 'build') {
+          message(build ? 'Schone kandidaat opbouwen…' : `${PAN_CLEAN_SNAPSHOT} laden…`);
+          progress(0, 0);
+          status('De kandidaat wordt vervangen.', 'waiting', build ? buildCleanConfigLabel : 'Clear config');
+          invalidateMgtProfile();
+        } else if (stage === 'validate') {
+          message('PAN-OS valideert de schone kandidaat…');
+        } else if (stage === 'save') {
+          message('Gevalideerde snapshot opslaan op het toestel…');
+        } else {
+          committing = true;
+          checkedDevice = null;
+          message('Validatie geslaagd. Wachten op het resultaat van de commitjob…');
+        }
+      };
+      const options = {expectedDevice, identityPrompt, signal, onStage, canCommit:() => confirmed && !signal.aborted};
+      const {name = PAN_CLEAN_SNAPSHOT, jobId, operationalPrompt} = await (build ? buildPANCleanConfig : clearPANConfig)(exchange, options);
+      if (leaving) return;
+      if (operationalPrompt) {
+        transcript.uploadIdentity = panPrompt(operationalPrompt);
+        transcript.observe(transcript.currentLine());
+      }
+      message(jobId ? `${name} is actief. Commitjob ${jobId} is geslaagd.` : `${name} was al actief.`);
+      status('Je kunt nu een configuratie klaarzetten voor upload.', 'ready', 'Schone configuratie actief');
+    } catch (error) {
+      if (leaving) return;
+      const text = signal.aborted ? (build ? 'Bouwen gestopt.' : 'Clear config gestopt.') : operationError(error);
+      const guidance = committing && error?.code !== 'PAN_COMMIT' ? ' Controleer de commitstatus op de firewall.' : '';
+      message(text + guidance, true);
+    }
+  });
+}
+
+$('clearConfig').onclick = event => runCleanConfig(event, false);
+$('buildCleanConfig').onclick = event => runCleanConfig(event, true);
+
+$('upload').onclick = event => {
+  if (!event.isTrusted || $('upload').disabled) return;
+  const checkedBeforeUpload = checkedDevice;
+  const profile = selectedProfile();
+  const commitAfterStage = !blockCommit.checked;
+  if (!profile?.commands?.length) return;
+  let commands;
+  try {
+    commands = preparePANProfileCommands(profile, vpnKeyState?.key ?? vpnKey.value);
+  } catch (error) {
+    status(operationError(error), 'error', 'VPN-sleutel nodig');
+    vpnKey.focus();
+    return;
+  }
+  vpnKey.value = '';
+  let confirmed = 0;
+  let committing = false;
+  progress(0, commands.length);
+  status('Console voorbereiden en fysieke firewall controleren…', 'uploading', 'Upload actief');
+  void runConsole('Upload actief', async (exchange, signal, prompt) => {
+    try {
+      await preparePANConsole(exchange, prompt, {signal});
+      const identityPrompt = isPA220 ? prompt : undefined;
+      const expectedDevice = checkedBeforeUpload ?? await identifyPAN(exchange, {signal, identityPrompt});
+      if (leaving || signal.aborted || consoleState !== 'open') return;
+      if (rackPanel && (!rackPanel.allowsHostname(expectedDevice.hostname) ||
+        expectedDevice.hostname.toLowerCase() !== panPrompt(prompt)?.hostname.toLowerCase())) {
+        throw Object.assign(Error('De fysieke firewall is intussen gewijzigd. Controleer de kabel en vraag opnieuw de toestelprompt op.'), {code:'PAN_IDENTITY'});
+      }
+      checkedDevice = expectedDevice;
+      const actualModel = expectedDevice.model.toUpperCase();
+      if (!profile.models.includes(actualModel)) {
+        throw Object.assign(Error(`Dit profiel is voor ${profile.models.join(' of ')}. De console meldt ${expectedDevice.model}.`),
+          {code:'PAN_MODEL'});
+      }
+      const result = await stagePAN(commands, exchange, {
+        expectedDevice, identityPrompt, requiredTrain:profile.train, requiredModel:actualModel, signal,
+        fullProfile:profile.id !== 'native',
+        commitAfterStage, canCommit:() => !blockCommit.checked,
+        onReplace() {
+          if (leaving || signal.aborted) return;
+          status('Bestaande kandidaat vervangen…', 'uploading', 'Upload actief');
+        },
+        onValidation() {
+          if (leaving || signal.aborted) return;
+          status('Alle opdrachten bevestigd. De firewall valideert de candidate…', 'uploading', 'Validatie actief');
+        },
+        onCommit() {
+          if (leaving || signal.aborted) return;
+          committing = true;
+          checkedDevice = null;
+          status('Validatie geslaagd. Wachten op het resultaat van de commitjob…', 'uploading', 'Commit actief');
+        },
+        onProgress(count, total) {
+          if (leaving || signal.aborted) return;
+          confirmed = count;
+          progress(count, total);
+          status(`${count} van ${total} opdrachten bevestigd.`, 'uploading', 'Upload actief');
+        }
+      });
+      if (leaving) return;
+      if (result.operationalPrompt) {
+        transcript.uploadIdentity = panPrompt(result.operationalPrompt);
+        transcript.observe(transcript.currentLine());
+      }
+      if (commitAfterStage) {
+        const completion = result.jobId ? `Configuratie actief. Commitjob ${result.jobId} is geslaagd.` :
+          'De configuratie was al actief.';
+        let verified = '';
+        if (profile.id !== 'native') {
+          status('Toestel en actieve hostnaam controleren…', 'uploading', 'Nacontrole');
+          const active = result.operationalPrompt && await identifyPAN(exchange, {
+            signal, identityPrompt:isPA220 ? result.operationalPrompt : undefined,
+          }).catch(() => null);
+          if (leaving || signal.aborted) return;
+          const sameDevice = active && active.serial === expectedDevice.serial && active.model === expectedDevice.model &&
+            active.version === expectedDevice.version;
+          if (!sameDevice || active.hostname.toUpperCase() !== target) {
+            const outcome = result.jobId ? `Commitjob ${result.jobId} is geslaagd.` : 'PAN-OS meldt geen wijzigingen.';
+            const reason = sameDevice ? `Actieve hostnaam ${active.hostname}, verwacht ${target}.` :
+              `Het toestel en de actieve hostnaam ${target} konden niet worden bevestigd.`;
+            status(`${outcome} ${reason} Controleer de firewall voordat je opnieuw uploadt.`, 'error', 'Nacontrole mislukt');
+            return;
+          }
+          checkedDevice = active;
+          verified = ` Hostnaam ${active.hostname} bevestigd.`;
+        }
+        status(`${result.count} van ${commands.length} opdrachten bevestigd. ${completion}${verified}`, 'done', 'Configuratie actief');
+      } else {
+        const completion = result.validated === true ? 'De firewall heeft de candidate gevalideerd.'
+          : result.validated === false ? 'De candidate komt overeen met de actieve config.'
+          : 'Bekijk en valideer de wijzigingen.';
+        status(`${result.count} van ${commands.length} opdrachten in de candidate bevestigd. ${completion}`, 'done',
+          result.validated ? 'Candidate gevalideerd' : 'Candidate bijgewerkt');
+      }
+      progress(result.count, commands.length, true);
+    } catch (error) {
+      if (leaving) return;
+      const message = signal.aborted ? 'Upload gestopt.' : operationError(error);
+      const guidance = ['PAN_VERSION', 'PAN_MODEL'].includes(error?.code) ? '' :
+        committing ? ' Controleer de commitstatus in de console voordat je opnieuw begint.' :
+          ' Controleer de kandidaat voordat je opnieuw begint.';
+      status(`${message} ${confirmed} van ${commands.length} opdrachten bevestigd.${guidance}`,
+        signal.aborted ? 'stopped' : 'error', signal.aborted ? 'Gestopt' : 'Upload onderbroken');
+      return;
+    }
+    if (!signal.aborted) (rackPanel?.celebrate ?? celebrateUpload)();
+  });
+};
+
+$('stop').onclick = $('mgtStop').onclick = $('clearConfigStop').onclick = event => {
+  if (!event.isTrusted || !operation || !session) return;
+  const owned = session;
+  operation.controller.abort();
+  owned.stop();
+  void closeConsole(owned, 'Consolebewerking gestopt. De consoleverbinding is verbroken.');
+};
+
+function displayedModel(profile) {
+  return profile.models.includes(uploaderModel) ? uploaderModel : profile.models.join(' / ');
+}
+
+async function applyCacheSource(data) {
+  if (leaving || cachedSource) return;
+  try {
+    const train = panosTrain(data.panosVersion);
+    const isoDate = typeof data.capturedAt === 'string' &&
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(data.capturedAt);
+    const captured = isoDate ? Date.parse(data.capturedAt) : NaN;
+    if (!train || !Number.isFinite(captured) || !Number.isSafeInteger(data.skipped) || data.skipped < 0) {
+      throw Error('Ongeldige bronmetadata');
+    }
+    const commands = preparePAN(data.config);
+    let profiles = await preparePANUploadProfiles(commands, target, train);
+    if (!profiles.some(profile => profile.commands?.length)) {
+      status('Geen geldige verzendlijst. Controleer of de hostnaam en de geselecteerde firewall overeenkomen.', 'error', 'Bron geweigerd');
+      return;
+    }
+    if (isPA220) {
+      profiles = profiles.filter(profile => profile.models.includes('PA-220')).map(profile => ({
+        ...profile, models:['PA-220'],
+      }));
+    }
+    if (leaving) return;
+    const label = (data.local ? 'Lokaal bestand van ' : 'Configcache van ') + `${cacheDate.format(captured)} · PAN-OS ${data.panosVersion}` +
+      (data.skipped ? ` · ${data.skipped} onderdelen overgeslagen` : '');
+    cachedSource = {profiles, capturedAt:data.capturedAt};
+    $('cache-label').textContent = label;
+    showCacheVerification($('cache-verification'), data.verification, true);
+    $('cacheSource').hidden = false;
+    targetVersion.replaceChildren(...profiles.map(profile => {
+      const model = displayedModel(profile);
+      const label = model === uploaderModel ? `PAN-OS ${profile.train} · ${model}` : profile.label;
+      return new Option(label, profile.id);
+    }));
+    targetVersion.value = isPA220 ? 'pan102'
+      : profiles.find(profile => profile.id === 'pan101' && profile.commands?.length)?.id ?? 'native';
+    showCachedProfile();
+  } catch {
+    if (!leaving) status('GNS3 gaf geen geldige PAN-OS-verzendlijst door.', 'error', 'Bron geweigerd');
+  }
+}
+
+function requestCacheSource() {
+  const opener = window.opener;
+  if (!opener) {
+    status('Open Upload config bij de firewall in GNS3 om Configcache te laden.', 'error', 'Bron ontbreekt');
+    return;
+  }
+  const random = crypto.getRandomValues(new Uint8Array(16));
+  const job = Array.from(random, octet => octet.toString(16).padStart(2, '0')).join('');
+  const deadline = setTimeout(() => {
+    cancel();
+    if (!leaving) {
+      status('Geen antwoord van GNS3. Open Upload config opnieuw.', 'error', 'Bron ontbreekt');
+    }
+  }, 30000);
+
+  function cancel() {
+    clearTimeout(deadline);
+    window.removeEventListener('message', receive);
+    cancelCacheRequest = null;
+  }
+
+  function receive(event) {
+    const data = event.data;
+    if (leaving || event.source !== opener || !SOURCE_ORIGINS.includes(event.origin) ||
+        data?.version !== 1 || data.device !== target || data.job !== job ||
+        !['panos-cache-source', 'panos-cache-error'].includes(data.type)) return;
+    cancel();
+    if (data.type === 'panos-cache-error') {
+      const messages = {
+        cache_updating: 'Configcache wordt bijgewerkt. Open Upload config opnieuw zodra de nieuwe kopie beschikbaar is.',
+        cache_set_unavailable: 'De cache heeft nog geen USB-config voor deze kopie. Controleer of de virtuele firewall online is en de console vrij is.',
+        cache_empty: 'Configcache heeft nog geen opgeslagen configuratie voor deze firewall.',
+        access_denied: 'Meld je opnieuw aan bij GNS3 om de configuratie te laden.',
+        invalid_token: 'Meld je opnieuw aan bij GNS3 om de configuratie te laden.',
+      };
+      const message = Object.hasOwn(messages, data.code) ? messages[data.code] :
+        'GNS3 kon geen geschikte opgeslagen configuratie klaarzetten.';
+      status(message, 'error', 'Bron ontbreekt');
+      return;
+    }
+    void applyCacheSource(data);
+  }
+
+  cancelCacheRequest = cancel;
+  window.addEventListener('message', receive);
+  status('De opgeslagen configuratie wordt opgehaald uit GNS3.', 'waiting', 'Configcache ophalen');
+  for (const origin of SOURCE_ORIGINS) {
+    opener.postMessage({version:1, type:'panos-cache-ready', device:target, job}, origin);
+  }
+}
+
+window.addEventListener('pagehide', () => {
+  leaving = true;
+  cancelCacheRequest?.();
+  operation?.controller.abort();
+  if (!rackPanel) session?.stop();
+  checkedDevice = null;
+  cachedSource = null;
+  clearReview();
+  mgtProfile = null;
+  mgtXml = null;
+  clearVPNKey();
+  consoleInput.value = '';
+  consoleOutput.textContent = '';
+  transcript = new PANTranscript();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+
+if (targetKnown) {
+  $('targetDevice').textContent = target;
+  rackPanel = attachRackPanel({
+    isBusy:() => operation !== null || downloadingXml || writingManually || ['choosing', 'opening', 'closing', 'blocked'].includes(consoleState),
+    receive({snapshot, error}) {
+      if (error) status(error, 'error', 'Bron ontbreekt');
+      else void applyCacheSource(snapshot);
+    },
+  });
+  if (rackPanel) {
+    status('De opgeslagen configuratie wordt opgehaald uit GNS3.', 'waiting', 'Configcache ophalen');
+    const resumed = rackPanel.resume(consoleEvents(() => session));
+    if (resumed) {
+      session = resumed.session;
+      $('baud').value = String(resumed.baudRate);
+      consoleState = 'open';
+      showPromptHint();
+    }
+    rackPanel.ready();
+  } else if (params.has('local')) {
+    const input = document.createElement('input');
+    input.type='file'; input.accept='.txt,.set';
+    const label=document.createElement('label');
+    label.textContent='Lokaal PAN-OS 11.2 set-bestand · '+target+' ';
+    label.style.cssText='display:block;background:#123244;color:white;padding:14px;font:16px system-ui;position:relative;z-index:2';
+    label.append(input);document.body.prepend(label);
+    input.onchange=async()=>{
+      const file=input.files[0]; if(!file)return;
+      if(file.size>2097152){status('Maximaal 2 MB.', 'error');input.value='';return;}
+      input.disabled=true;
+      await applyCacheSource({local:true,panosVersion:'11.2',capturedAt:new Date(file.lastModified).toISOString(),
+        config:await file.text(),skipped:0});
+      if(!cachedSource){input.disabled=false;input.value='';}
+    };
+    status('Kies een set-export van het geselecteerde schoolprofiel.');
+  } else if (cacheRequested) requestCacheSource();
+  else status('Open Upload config vanuit GNS3 om Configcache te laden.', 'waiting', 'Bron ontbreekt');
+} else status('Open Upload config bij FW-NY of FW-BRU in GNS3.', 'error', 'Kies een firewall');
+if (!serialAvailable) consoleMessage('Gebruik Chrome of Edge via HTTPS om een USB-console te openen.');
+reviewMgtXml();
+render();

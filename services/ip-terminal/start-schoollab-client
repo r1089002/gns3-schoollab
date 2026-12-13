@@ -1,0 +1,65 @@
+#!/bin/sh
+set -eu
+
+interface=${SCHOOLLAB_INTERFACE:-eth0}
+
+wait_for_interface() {
+    for retry in $(seq 1 30); do
+        if ip link show "$interface" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+    printf 'Interface %s ontbreekt. Controleer de GNS3-adapter.\n' "$interface" >&2
+    return 1
+}
+
+configure() {
+    wait_for_interface || return 1
+    if [ -n "${IPT_MAC:-}" ]; then
+        ip link set dev "$interface" down
+        ip link set dev "$interface" address "$IPT_MAC"
+    fi
+    ip link set dev "$interface" up
+
+    case "${SCHOOLLAB_NODE:-}" in
+        PC-BRU1|PC-BRU2)
+            dhclient -nw "$interface"
+            ;;
+        PC-NY|PC-CHI)
+            if [ "$SCHOOLLAB_NODE" = PC-NY ]; then
+                site=1
+            else
+                site=3
+            fi
+            ip address replace "10.$site.0.1/22" dev "$interface"
+            ip route replace default via "10.$site.3.254"
+            printf 'nameserver 10.4.5.65\n' > /etc/resolv.conf
+            ;;
+        *)
+            printf 'Stel SCHOOLLAB_NODE in op PC-BRU1, PC-BRU2, PC-NY of PC-CHI.\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+configure || printf 'Open de shell om de adapter handmatig te controleren.\n' >&2
+
+while true; do
+    printf '\n%s\n  1  IP-adressen en routes\n  2  Gateway testen\n  3  DNS testen\n  4  Shell\n> ' "${SCHOOLLAB_NODE:-IP Terminal}"
+    IFS= read -r option || exit 0
+    case "$option" in
+        1) ip -br address; ip route ;;
+        2)
+            gateway=$(ip route show default | awk 'NR == 1 {print $3}')
+            if [ -n "$gateway" ]; then
+                ping -c 3 -W 2 "$gateway" || true
+            else
+                printf 'Er is nog geen default gateway.\n'
+            fi
+            ;;
+        3) dig +timeout=2 +tries=1 @10.4.5.65 dns.allsafe.test A || true ;;
+        4) exec /bin/sh -i ;;
+        *) printf 'Kies 1 t/m 4.\n' ;;
+    esac
+done

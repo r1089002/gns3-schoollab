@@ -1,0 +1,49 @@
+# Zelfde leesbare kleuren als DHCP/DNS; oorspronkelijke bestandssyntax behouden.
+set titlecolor black,cyan
+set statuscolor black,white
+set numbercolor white
+set keycolor brightwhite
+set functioncolor white
+set selectedcolor black,cyan
+set errorcolor brightwhite,red
+
+syntax lab-zabbix
+comment "#"
+color green "=[[:blank:]]*.*$"
+color brightcyan "^[[:blank:]]*[[:alnum:]_]+[[:blank:]]*="
+color yellow "=[[:blank:]]*[0-9]+[KMGkmg]?([[:blank:]]|$)"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?"
+color white "^[[:blank:]]*#.*$"
+color brightyellow "^[[:blank:]]*#.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
+
+syntax lab-firewall
+comment "#"
+color brightcyan "^[[:blank:]]*[[:alnum:]_]+[[:blank:]]*="
+color green "=[[:blank:]]*.*$"
+color brightgreen "\<(ja|allow|tcp|udp)\>"
+color yellow "\<nee\>|=[[:blank:]]*[0-9]+"
+color red "\<(deny|reject)\>"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?"
+color brightwhite "^\[[^][]+\]$"
+color white "^[[:blank:]]*#.*$"
+color brightyellow "^[[:blank:]]*#.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
+
+syntax lab-apache
+comment "#"
+color green "[[:blank:]]+[^[:blank:]].*$"
+color brightcyan "^[[:blank:]]*[A-Za-z][A-Za-z0-9]+"
+color brightcyan "</?[^>]+>"
+color yellow "\<[0-9]+\>"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}"
+color white "^[[:blank:]]*#.*$"
+
+syntax lab-php
+comment "//"
+color brightcyan "\$[A-Za-z_][A-Za-z_0-9]*"
+color green "'[^']*'"
+color yellow "\<[0-9]+\>"
+color brightwhite "[][{}();=]"
+color white "//.*$|^[[:blank:]]*#.*$"
+color white start="/\*" end="\*/"

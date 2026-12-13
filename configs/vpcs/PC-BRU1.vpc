@@ -1,0 +1,3 @@
+set pcname PC-BRU1
+sleep 5
+dhcp

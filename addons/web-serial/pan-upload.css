@@ -1,0 +1,138 @@
+.upload-app .panos-heading {
+  align-items: flex-start;
+  margin: 0 0 14px;
+}
+
+.panos-heading h2 {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.panos-heading .phase-badge {
+  max-width: 46%;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.panos-source {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e3ebed;
+  border-radius: 8px;
+  background: #f7fafb;
+  color: #4c6075;
+  font-size: 12px;
+}
+
+.panos-source strong { color: #1d394d; }
+
+.panos-method {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 14px;
+  color: #2d455d;
+  font-weight: 600;
+}
+
+.panos-method select,
+.panos-method input {
+  width: 100%;
+  color: #1d394d;
+  border: 1px solid #bbcad7;
+  border-radius: 8px;
+  padding: 8px;
+  font-weight: 500;
+}
+
+.panos-mgt-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e6ebf1;
+}
+
+.upload-app .panos-mgt-actions { margin-top: 10px; }
+.upload-app .panos-mgt-section button.secondary { background: #fff; color: #176258; border-color: #a6c8be; }
+.panos-mgt-section pre { margin: 0 0 10px; }
+.panos-mgt-section a { color: #08695e; font-weight: 600; }
+
+.panos-progress {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e6ebf1;
+}
+
+.upload-app .panos-progress .actions { margin-top: 12px; }
+
+.panos-count {
+  margin: 16px 0 7px;
+  color: #4c6075;
+  font-size: 12px;
+}
+
+.panos-disclosure {
+  margin-top: 6px;
+  border: 1px solid #dfe6ed;
+  border-radius: 8px;
+}
+
+.panos-disclosure > summary {
+  padding: 9px 12px;
+  color: #24485d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panos-disclosure > summary:hover { background: #f4f8fa; }
+
+.upload-app .panos-disclosure pre {
+  max-height: 240px;
+  margin: 0 10px 10px;
+}
+
+.panos-command-hint { margin: 0 12px 8px; }
+
+.panos-command-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+
+.upload-app .panos-command-shortcuts button {
+  max-width: 100%;
+  padding: 6px 9px;
+  font-family: Consolas, 'Courier New', monospace;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.panos-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+}
+
+.panos-identity p {
+  margin: 0;
+  color: #4f6578;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+#clearConfigConfirm {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  border: 1px solid #dfe6ed;
+  border-radius: 12px;
+  padding: 22px;
+  color: #192c43;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#clearConfigConfirm::backdrop { background: #192c4370; }
+#clearConfigConfirm code { overflow-wrap: anywhere; }

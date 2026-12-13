@@ -1,0 +1,12 @@
+network:
+  version: 2
+  ethernets:
+    ens3:
+      dhcp4: false
+      addresses: [10.4.5.65/26]
+      routes:
+        - to: default
+          via: 10.4.5.126
+      nameservers:
+        addresses: [127.0.0.1]
+        search: [allsafe.test]

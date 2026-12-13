@@ -1,0 +1,697 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Gekoppelde echte SNMP/OS-poortgegevens met expliciete GNS3-kabelinventaris. Geen automatische LLDP/CDP-buurclaim.",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false,
+      "title": "Terug naar grote schema",
+      "type": "link",
+      "url": "/grafana/d/p26-netwerk?from=now-1h&to=now"
+    },
+    {
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "Netwerkoverzicht",
+      "type": "link",
+      "url": "/grafana/d/p26-netwerk"
+    },
+    {
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "Switchdetail",
+      "type": "link",
+      "url": "/grafana/d/p26-switch"
+    },
+    {
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "Servers en diensten",
+      "type": "link",
+      "url": "/grafana/d/p26-diensten"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "${DS_ZABBIX}"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "Geen actuele meting",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e99a8",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "content": "$device · $interface. Status en adres komen van het toestel of OS. De aangesloten tegenkant komt uit de gedateerde GNS3-kabelinventaris; geen LLDP/CDP-bewijs. Geen actuele data betekent onbekend.",
+        "mode": "markdown"
+      },
+      "targets": [],
+      "title": "Poortdetails",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "${DS_ZABBIX}"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "Geen actuele meting",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e99a8",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 2
+      },
+      "hideTimeOverride": true,
+      "id": 2,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": true
+        },
+        "text": {
+          "titleSize": 14,
+          "valueSize": 24
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "application": {
+            "filter": ""
+          },
+          "countTriggers": true,
+          "countTriggersBy": "",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "${DS_ZABBIX}"
+          },
+          "evaltype": "0",
+          "functions": [],
+          "group": {
+            "filter": "/.*/"
+          },
+          "host": {
+            "filter": "$device"
+          },
+          "item": {
+            "filter": "/^Inventaris: Toestelidentiteit \\[.*\\]$/"
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "macro": {
+            "filter": ""
+          },
+          "minSeverity": 3,
+          "mode": 0,
+          "options": {
+            "count": false,
+            "disableDataAlignment": true,
+            "showDisabledItems": false,
+            "skipEmptyValues": true,
+            "useTrends": "false",
+            "useZabbixValueMapping": false
+          },
+          "proxy": {
+            "filter": ""
+          },
+          "queryType": "2",
+          "refId": "A",
+          "resultFormat": "table",
+          "schema": 12,
+          "table": {
+            "skipEmptyValues": false
+          },
+          "tags": {
+            "filter": ""
+          },
+          "textFilter": "",
+          "trigger": {
+            "filter": ""
+          },
+          "useCaptureGroups": false
+        }
+      ],
+      "timeFrom": "5m",
+      "title": "Echte apparaatidentiteit",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Last value"
+              ]
+            }
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "${DS_ZABBIX}"
+      },
+      "description": "Live Zabbix-inventaris. SNMP-status en configuratie hebben elk hun eigen brontijd.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "wrapText": true
+          },
+          "mappings": [],
+          "noValue": "Geen actuele meting",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e99a8",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 18,
+        "w": 14,
+        "x": 0,
+        "y": 4
+      },
+      "hideTimeOverride": true,
+      "id": 3,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": false,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "application": {
+            "filter": ""
+          },
+          "countTriggers": true,
+          "countTriggersBy": "",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "${DS_ZABBIX}"
+          },
+          "evaltype": "0",
+          "functions": [],
+          "group": {
+            "filter": "/.*/"
+          },
+          "host": {
+            "filter": "$device"
+          },
+          "item": {
+            "filter": "/^Inventaris ${interface:regex}: Details$/"
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "macro": {
+            "filter": ""
+          },
+          "minSeverity": 3,
+          "mode": 0,
+          "options": {
+            "count": false,
+            "disableDataAlignment": true,
+            "showDisabledItems": false,
+            "skipEmptyValues": true,
+            "useTrends": "false",
+            "useZabbixValueMapping": false
+          },
+          "proxy": {
+            "filter": ""
+          },
+          "queryType": "2",
+          "refId": "A",
+          "resultFormat": "table",
+          "schema": 12,
+          "table": {
+            "skipEmptyValues": false
+          },
+          "tags": {
+            "filter": ""
+          },
+          "textFilter": "",
+          "trigger": {
+            "filter": ""
+          },
+          "useCaptureGroups": false
+        }
+      ],
+      "timeFrom": "5m",
+      "title": "Geselecteerde poort · $interface",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Last value"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Poort",
+                "Status",
+                "IP-adressen",
+                "VLAN",
+                "Subinterfaces",
+                "Aangesloten apparaat",
+                "OS-interface",
+                "MAC",
+                "Statusbron",
+                "IP-bron",
+                "Buurbron",
+                "Brontijd",
+                "Configuratietijd",
+                "Topologietijd"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Aangesloten apparaat": 5,
+              "Brontijd": 11,
+              "Buurbron": 10,
+              "Configuratietijd": 12,
+              "IP-adressen": 2,
+              "IP-bron": 9,
+              "MAC": 7,
+              "OS-interface": 6,
+              "Poort": 0,
+              "Status": 1,
+              "Statusbron": 8,
+              "Subinterfaces": 4,
+              "Topologietijd": 13,
+              "VLAN": 3
+            }
+          }
+        },
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "lastNotNull"
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Field": "Eigenschap",
+              "Last": "Waarde",
+              "Last *": "Waarde"
+            }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "${DS_ZABBIX}"
+      },
+      "description": "Live Zabbix-inventaris. SNMP-status en configuratie hebben elk hun eigen brontijd.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "wrapText": true
+          },
+          "mappings": [],
+          "noValue": "Geen actuele meting",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e99a8",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 18,
+        "w": 10,
+        "x": 14,
+        "y": 4
+      },
+      "hideTimeOverride": true,
+      "id": 4,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "application": {
+            "filter": ""
+          },
+          "countTriggers": true,
+          "countTriggersBy": "",
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "${DS_ZABBIX}"
+          },
+          "evaltype": "0",
+          "functions": [],
+          "group": {
+            "filter": "/.*/"
+          },
+          "host": {
+            "filter": "$device"
+          },
+          "item": {
+            "filter": "/^Inventaris (?:Fa0\\/(?:[1-9]|1[0-9]|2[0-4])|Gi0\\/[0-3]|ethernet1\\/[1-8]|management|e0): Details$/"
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "macro": {
+            "filter": ""
+          },
+          "minSeverity": 3,
+          "mode": 0,
+          "options": {
+            "count": false,
+            "disableDataAlignment": true,
+            "showDisabledItems": false,
+            "skipEmptyValues": true,
+            "useTrends": "false",
+            "useZabbixValueMapping": false
+          },
+          "proxy": {
+            "filter": ""
+          },
+          "queryType": "2",
+          "refId": "A",
+          "resultFormat": "table",
+          "schema": 12,
+          "table": {
+            "skipEmptyValues": false
+          },
+          "tags": {
+            "filter": ""
+          },
+          "textFilter": "",
+          "trigger": {
+            "filter": ""
+          },
+          "useCaptureGroups": false
+        }
+      ],
+      "timeFrom": "5m",
+      "title": "Poorten in deze GNS3-opstelling · filter per kolom",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Last value"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Poort",
+                "Status",
+                "IP-adressen",
+                "VLAN",
+                "Aangesloten apparaat",
+                "Brontijd"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Aangesloten apparaat": 4,
+              "Brontijd": 5,
+              "IP-adressen": 2,
+              "Poort": 0,
+              "Status": 1,
+              "VLAN": 3
+            }
+          }
+        }
+      ],
+      "type": "table"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "project2026-managed",
+    "24Fa"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "R-NY",
+          "value": "R-NY"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Apparaat",
+        "multi": false,
+        "name": "device",
+        "options": [
+          {
+            "selected": false,
+            "text": "ZABBIX-BRU",
+            "value": "ZABBIX-BRU"
+          },
+          {
+            "selected": true,
+            "text": "R-NY",
+            "value": "R-NY"
+          },
+          {
+            "selected": false,
+            "text": "R-CHI",
+            "value": "R-CHI"
+          },
+          {
+            "selected": false,
+            "text": "R-Provider",
+            "value": "R-Provider"
+          },
+          {
+            "selected": false,
+            "text": "S-NY",
+            "value": "S-NY"
+          },
+          {
+            "selected": false,
+            "text": "S-CHI",
+            "value": "S-CHI"
+          },
+          {
+            "selected": false,
+            "text": "SW-BRU-CORE1",
+            "value": "SW-BRU-CORE1"
+          },
+          {
+            "selected": false,
+            "text": "SW-BRU-CORE2",
+            "value": "SW-BRU-CORE2"
+          },
+          {
+            "selected": false,
+            "text": "SW-BRU-ACC1",
+            "value": "SW-BRU-ACC1"
+          },
+          {
+            "selected": false,
+            "text": "SW-BRU-ACC2",
+            "value": "SW-BRU-ACC2"
+          },
+          {
+            "selected": false,
+            "text": "DHCP-DNS-UBUNTU",
+            "value": "DHCP-DNS-UBUNTU"
+          },
+          {
+            "selected": false,
+            "text": "TFTPD64-BRU",
+            "value": "TFTPD64-BRU"
+          },
+          {
+            "selected": false,
+            "text": "FW-NY",
+            "value": "FW-NY"
+          },
+          {
+            "selected": false,
+            "text": "FW-BRU",
+            "value": "FW-BRU"
+          }
+        ],
+        "query": "ZABBIX-BRU : ZABBIX-BRU,R-NY : R-NY,R-CHI : R-CHI,R-Provider : R-Provider,S-NY : S-NY,S-CHI : S-CHI,SW-BRU-CORE1 : SW-BRU-CORE1,SW-BRU-CORE2 : SW-BRU-CORE2,SW-BRU-ACC1 : SW-BRU-ACC1,SW-BRU-ACC2 : SW-BRU-ACC2,DHCP-DNS-UBUNTU : DHCP-DNS-UBUNTU,TFTPD64-BRU : TFTPD64-BRU,FW-NY : FW-NY,FW-BRU : FW-BRU",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": {
+          "text": "Gi0/0",
+          "value": "Gi0/0"
+        },
+        "datasource": {
+          "type": "alexanderzobnin-zabbix-datasource",
+          "uid": "${DS_ZABBIX}"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Poort",
+        "multi": false,
+        "name": "interface",
+        "options": [],
+        "query": {
+          "application": "",
+          "group": "/.*/",
+          "host": "$device",
+          "item": "/^Inventaris (?:Fa0\\/(?:[1-9]|1[0-9]|2[0-4])|Gi0\\/[0-3]|ethernet1\\/[1-8]|management|e0): Details$/",
+          "itemTag": "",
+          "queryType": "item"
+        },
+        "refresh": 1,
+        "regex": "/^Inventaris (.*): Details$/",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Project 2026 · Poortdetails",
+  "uid": "schoollab-ports",
+  "version": 1,
+  "__inputs": [
+    {
+      "name": "DS_ZABBIX",
+      "label": "Zabbix",
+      "type": "datasource",
+      "pluginId": "alexanderzobnin-zabbix-datasource",
+      "pluginName": "Zabbix"
+    }
+  ]
+}

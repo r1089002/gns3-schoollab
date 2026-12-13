@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upload config · Project 2026</title><link rel="stylesheet" href="style.css?v=20261130-core-upload-1"><script type="module" src="upload-page.mjs?v=20261208-switch-admin-1"></script></head>
+<body><main class="upload-app" id="app" data-phase="waiting">
+<header class="app-header"><a class="app-brand" href="./upload.html"><span class="brand-icon" aria-hidden="true">⇧</span><span>PROJECT 2026<small>GNS3 · CONSOLE TRANSFER</small></span></a><span class="connection-pill"><span></span> Config blijft in je browser</span></header>
+<section class="page-heading"><p class="eyebrow">VAN VIRTUEEL NAAR FYSIEK</p><h1>Upload je configuratie.</h1><p class="intro" id="source-intro">De actuele running-config uit GNS3, rechtstreeks naar je fysieke toestel via USB-console.</p></section>
+<ol class="stepper" aria-label="Voortgang"><li id="step-fetch" aria-current="step">Config ophalen</li><li id="step-ready">Klaarzetten</li><li id="step-upload">Uploaden</li></ol>
+<div class="transfer-layout"><section class="transfer-card" aria-label="Overdracht"><div class="card-heading"><span class="eyebrow">OVERDRACHT</span><span id="phase-badge" class="phase-badge">Verbinden met GNS3</span></div><h2 id="name">Wachten op je bronconfig</h2><p id="status" role="status" aria-live="polite">Open deze pagina via Upload config in GNS3.</p>
+<p id="cache-verification" class="cache-verification" role="status" hidden></p>
+<div class="save-control" id="save-control" hidden>
+<label class="save-option"><input id="hide-save-commands" type="checkbox" checked autocomplete="off" aria-controls="config" aria-describedby="save-upload-note"> Opslagopdrachten uit de config filteren</label>
+<p id="save-upload-note" class="progress-note" aria-live="polite"></p>
+</div>
+<div class="save-control" id="routing-control" hidden>
+<label class="save-option"><input id="filter-no-ip-routing" type="checkbox" autocomplete="off" aria-controls="config" aria-describedby="routing-upload-note"><span>L2-switch: <code>no ip routing</code> weglaten</span></label>
+<p id="routing-upload-note" class="progress-note" aria-live="polite"></p>
+</div>
+<div class="save-control" id="catalyst2960-control" hidden>
+<label class="save-option"><input id="catalyst2960-profile" type="checkbox" autocomplete="off" aria-controls="config" aria-describedby="catalyst2960-note"> Catalyst 2960-24TT-L / 24TC-L met IOS 12.2(55)SE of 15.0(2)SE</label>
+<p id="catalyst2960-note" class="progress-note" aria-live="polite"></p>
+</div>
+<div class="save-control" id="c8200l-control" hidden>
+<label class="save-option"><input id="c8200l-profile" type="checkbox" autocomplete="off" aria-controls="config" aria-describedby="c8200l-note"> C8200L-1N-4T met IOS XE 17.12</label>
+<p id="c8200l-note" class="progress-note" aria-live="polite"></p>
+</div>
+<div class="save-control" id="rack4-core-control" hidden>
+<label class="save-option"><input id="rack4-core-profile" type="checkbox" autocomplete="off" aria-controls="config" aria-describedby="rack4-core-note"> Rack 4 · 48-poorts L3-core</label>
+<div class="rack4-member-option">
+  <label for="rack4-core-member">Eerste poortcijfer</label>
+  <select id="rack4-core-member" autocomplete="off" aria-controls="config" aria-describedby="rack4-core-note" disabled>
+    <option value="0">0 · Gi0/0/X</option>
+    <option value="1" selected>1 · Gi1/0/X</option>
+    <option value="2">2 · Gi2/0/X</option>
+    <option value="3">3 · Gi3/0/X</option>
+    <option value="4">4 · Gi4/0/X</option>
+  </select>
+</div>
+<p id="rack4-core-note" class="progress-note" aria-live="polite"></p>
+</div>
+<div class="save-control" id="snmp-control" hidden>
+<label class="save-option"><input id="snmp-profile" type="checkbox" autocomplete="off" aria-controls="snmp-credentials" aria-describedby="snmp-note"> SNMP profiel</label>
+<p id="snmp-note" class="progress-note" aria-live="polite"></p>
+<div id="snmp-credentials" hidden>
+  <p class="progress-note"><label for="snmp-auth">SNMPv3-authenticatiesleutel</label><br><input id="snmp-auth" type="text" size="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="snmp-note"></p>
+  <p class="progress-note"><label for="snmp-priv">SNMPv3-encryptiesleutel</label><br><input id="snmp-priv" type="text" size="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="snmp-note"></p>
+</div>
+<details class="config-details" id="snmp-details" hidden><summary>SNMP-regels bekijken</summary><pre id="snmp-preview" tabindex="0" aria-label="SNMP-configuratieregels"></pre></details>
+</div>
+<div class="progress-block"><div class="progress-title"><label id="fetch-label" for="fetch-progress">Running-config ophalen</label><span id="fetch-value">Wachten</span></div><progress id="fetch-progress" max="100" value="0" aria-label="Voortgang ophalen"></progress><p id="fetch-note" class="progress-note">Je virtuele toestel wordt uitgelezen.</p></div>
+<div class="config-facts" id="detail">Nog geen bron ontvangen</div>
+<p id="source-freshness" class="progress-note" hidden>Ontvangen op deze pagina om <time id="received-at"></time> · <span id="source-age"></span></p>
+<div class="progress-block upload-block"><div class="progress-title"><label id="upload-destination" for="upload-progress">Upload naar fysiek toestel</label><span id="upload-value">0%</span></div><progress id="upload-progress" max="100" value="0" aria-label="Voortgang uploaden"></progress><p id="upload-note" class="progress-note">Begint pas wanneer jij de upload start.</p></div>
+<div class="actions"><button id="send" aria-describedby="cache-verification" disabled><span aria-hidden="true">↑</span> <span id="send-label">Upload naar toestel</span></button><button id="stop" class="secondary danger" hidden>Upload stoppen</button></div><p id="browser-note" class="progress-note"></p>
+<div class="save-note"><strong id="destination-save-title">Alleen de running-config</strong><p id="destination-save-note">De upload past de regels toe in het werkgeheugen van het toestel.</p></div>
+<details class="config-details" id="config-details"><summary>Running-config bekijken <span>kan geheimen bevatten</span></summary><pre id="config"></pre></details></section>
+<section class="console-panel" aria-labelledby="console-title">
+  <div class="console-heading">
+    <h2 id="console-title">Fysieke console</h2>
+    <span id="console-state" class="console-state">Niet verbonden</span>
+  </div>
+  <div class="console-connection">
+    <label for="baud">Consolesnelheid
+      <select id="baud"><option value="9600">9600 baud</option><option value="115200">115200 baud</option></select>
+    </label>
+    <button id="console-connect" class="secondary" type="button">Verbinden</button>
+  </div>
+  <div class="console-terminal">
+    <div class="console-terminal-header"><span>USB-console</span><span id="console-mode">Inactief</span></div>
+    <div id="console-screen" class="console-screen">
+      <pre id="console-output" role="region" aria-label="Console-uitvoer" tabindex="0"></pre>
+      <form id="console-form" class="console-command" aria-label="Console-invoer versturen" hidden>
+        <span id="console-prompt" class="console-prompt">—</span>
+        <label class="visually-hidden" for="console-input">Console-invoer</label>
+        <input id="console-input" type="text" aria-describedby="console-prompt console-mode" placeholder="Commando of reactie" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+      </form>
+    </div>
+  </div>
+  <div class="console-shortcuts">
+    <button id="console-enter" class="secondary" type="button" disabled>Enter</button>
+    <button id="console-more" class="secondary" type="button" hidden>Volgende pagina (spatie)</button>
+    <button id="console-interrupt" class="secondary" type="button" aria-label="Opdracht onderbreken (Ctrl+C)" disabled>Ctrl+C</button>
+  </div>
+  <p id="console-message" class="console-message" role="status" aria-live="polite">Sluit de USB-consolekabel aan, sluit PuTTY en klik op Verbinden.</p>
+  <div class="console-shortcuts" role="group" aria-label="Snelteksten voor de console">
+    <button class="secondary" type="button" data-console-text="write erase" disabled>write erase</button>
+    <button class="secondary" type="button" data-console-text="delete flash:vlan.dat" disabled>delete flash:vlan.dat</button>
+    <button class="secondary" type="button" data-console-text="reload" disabled>reload</button>
+    <button id="console-personal-shortcut" class="secondary" type="button" disabled>Eigen sneltekst</button>
+  </div>
+  <details class="console-personal-settings">
+    <summary>Eigen sneltekst instellen</summary>
+    <form id="console-personal-form" autocomplete="off">
+      <label for="console-personal-text">Persoonlijke tekst
+        <input id="console-personal-text" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <button type="submit" class="secondary">Bewaren</button>
+    </form>
+    <p id="console-personal-result" class="progress-note" role="status">Laat het veld leeg en kies Bewaren om je sneltekst te wissen.</p>
+  </details>
+</section>
+</div>
+<footer class="upload-footer"><span>Alleen de statische pagina wordt door GitHub gehost.</span><button id="cancel" class="text">Sluiten en gegevens wissen ↗</button></footer>
+</main></body></html>

@@ -1,0 +1,17 @@
+acl schoollab {
+    127.0.0.1;
+    10.1.0.0/16;
+    10.3.0.0/16;
+    10.4.0.0/16;
+    172.16.0.0/16;
+};
+
+options {
+    directory "/var/cache/bind";
+    listen-on { 127.0.0.1; 10.4.5.65; };
+    listen-on-v6 { none; };
+    allow-query { schoollab; };
+    allow-transfer { none; };
+    recursion no;
+    dnssec-validation auto;
+};

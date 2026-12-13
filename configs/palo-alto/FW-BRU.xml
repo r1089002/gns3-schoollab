@@ -1,0 +1,1786 @@
+<?xml version='1.0' encoding='utf-8'?>
+<config version="11.2.0" urldb="paloaltonetworks" detail-version="11.2.5">
+  <shared>
+    <application />
+    <application-group />
+    <service />
+    <service-group />
+    <botnet>
+      <configuration>
+        <http>
+          <dynamic-dns>
+            <enabled>yes</enabled>
+            <threshold>5</threshold>
+          </dynamic-dns>
+          <malware-sites>
+            <enabled>yes</enabled>
+            <threshold>5</threshold>
+          </malware-sites>
+          <recent-domains>
+            <enabled>yes</enabled>
+            <threshold>5</threshold>
+          </recent-domains>
+          <ip-domains>
+            <enabled>yes</enabled>
+            <threshold>10</threshold>
+          </ip-domains>
+          <executables-from-unknown-sites>
+            <enabled>yes</enabled>
+            <threshold>5</threshold>
+          </executables-from-unknown-sites>
+        </http>
+        <other-applications>
+          <irc>yes</irc>
+        </other-applications>
+        <unknown-applications>
+          <unknown-tcp>
+            <destinations-per-hour>10</destinations-per-hour>
+            <sessions-per-hour>10</sessions-per-hour>
+            <session-length>
+              <maximum-bytes>100</maximum-bytes>
+              <minimum-bytes>50</minimum-bytes>
+            </session-length>
+          </unknown-tcp>
+          <unknown-udp>
+            <destinations-per-hour>10</destinations-per-hour>
+            <sessions-per-hour>10</sessions-per-hour>
+            <session-length>
+              <maximum-bytes>100</maximum-bytes>
+              <minimum-bytes>50</minimum-bytes>
+            </session-length>
+          </unknown-udp>
+        </unknown-applications>
+      </configuration>
+      <report>
+        <topn>100</topn>
+        <scheduled>yes</scheduled>
+      </report>
+    </botnet>
+    <log-settings>
+      <syslog>
+        <entry name="CSN-SYSLOG">
+          <server>
+            <entry name="SERVER-BRU">
+              <server>10.4.5.67</server>
+              <transport>UDP</transport>
+              <port>514</port>
+              <format>BSD</format>
+              <facility>LOG_USER</facility>
+            </entry>
+          </server>
+        </entry>
+      </syslog>
+      <system>
+        <match-list>
+          <entry name="CSN-SYSTEM">
+            <filter>(severity leq informational)</filter>
+            <send-syslog>
+              <member>CSN-SYSLOG</member>
+            </send-syslog>
+          </entry>
+        </match-list>
+      </system>
+      <profiles>
+        <entry name="CSN-TRAFFIC">
+          <match-list>
+            <entry name="ALL-TRAFFIC">
+              <log-type>traffic</log-type>
+              <filter>All Logs</filter>
+              <send-syslog>
+                <member>CSN-SYSLOG</member>
+              </send-syslog>
+            </entry>
+          </match-list>
+        </entry>
+      </profiles>
+    </log-settings>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/2">
+              <link-state>auto</link-state>
+              <layer3>
+                <ip>
+                  <entry name="172.16.4.5/30" />
+                </ip>
+                <interface-management-profile>CSN-BEHEER</interface-management-profile>
+                <lldp>
+                  <enable>yes</enable>
+                  <profile>P26-TOPOLOGY</profile>
+                </lldp>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/3">
+              <link-state>auto</link-state>
+              <layer3>
+                <ip>
+                  <entry name="172.16.4.9/30" />
+                </ip>
+                <lldp>
+                  <enable>yes</enable>
+                  <profile>P26-TOPOLOGY</profile>
+                </lldp>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/4">
+              <link-state>auto</link-state>
+              <layer3>
+                <ip>
+                  <entry name="172.16.4.13/30" />
+                </ip>
+                <lldp>
+                  <enable>yes</enable>
+                  <profile>P26-TOPOLOGY</profile>
+                </lldp>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/5">
+              <link-state>down</link-state>
+            </entry>
+            <entry name="ethernet1/1">
+              <link-state>auto</link-state>
+              <layer3>
+                <ip>
+                  <entry name="172.16.4.1/30" />
+                </ip>
+                <interface-management-profile>CSN-BEHEER</interface-management-profile>
+                <lldp>
+                  <enable>yes</enable>
+                  <profile>P26-TOPOLOGY</profile>
+                </lldp>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/6">
+              <link-state>down</link-state>
+            </entry>
+            <entry name="ethernet1/7">
+              <link-state>down</link-state>
+            </entry>
+            <entry name="ethernet1/8">
+              <link-state>down</link-state>
+            </entry>
+          </ethernet>
+          <loopback>
+            <units>
+              <entry name="loopback.1">
+                <ip>
+                  <entry name="10.4.6.66/32" />
+                </ip>
+                <interface-management-profile>CSN-BEHEER</interface-management-profile>
+              </entry>
+            </units>
+          </loopback>
+          <tunnel>
+            <units>
+              <entry name="tunnel.1">
+                <ip>
+                  <entry name="172.16.1.18/30" />
+                </ip>
+                <mtu>1400</mtu>
+              </entry>
+              <entry name="tunnel.2">
+                <ip>
+                  <entry name="172.16.1.14/30" />
+                </ip>
+                <mtu>1360</mtu>
+              </entry>
+            </units>
+          </tunnel>
+        </interface>
+        <profiles>
+          <monitor-profile>
+            <entry name="default">
+              <interval>3</interval>
+              <threshold>5</threshold>
+              <action>wait-recover</action>
+            </entry>
+          </monitor-profile>
+          <interface-management-profile>
+            <entry name="CSN-BEHEER">
+              <https>yes</https>
+              <ssh>yes</ssh>
+              <ping>yes</ping>
+              <snmp>yes</snmp>
+              <permitted-ip>
+                <entry name="10.1.5.0/26" />
+                <entry name="10.3.5.0/26" />
+                <entry name="10.4.5.0/26" />
+                <entry name="10.4.5.66/32" />
+              </permitted-ip>
+            </entry>
+          </interface-management-profile>
+          <lldp-profile>
+            <entry name="P26-TOPOLOGY">
+              <mode>transmit-receive</mode>
+              <option-tlvs>
+                <system-name>yes</system-name>
+                <port-description>yes</port-description>
+                <system-capabilities>yes</system-capabilities>
+                <management-address>
+                  <enabled>yes</enabled>
+                  <iplist>
+                    <entry name="P26-LINK">
+                      <ipv4>172.16.4.1</ipv4>
+                      <interface>ethernet1/1</interface>
+                    </entry>
+                  </iplist>
+                </management-address>
+              </option-tlvs>
+            </entry>
+          </lldp-profile>
+        </profiles>
+        <ike>
+          <crypto-profiles>
+            <ike-crypto-profiles>
+              <entry name="default">
+                <encryption>
+                  <member>aes-128-cbc</member>
+                  <member>3des</member>
+                </encryption>
+                <hash>
+                  <member>sha1</member>
+                </hash>
+                <dh-group>
+                  <member>group2</member>
+                </dh-group>
+                <lifetime>
+                  <hours>8</hours>
+                </lifetime>
+              </entry>
+              <entry name="Suite-B-GCM-128">
+                <encryption>
+                  <member>aes-128-cbc</member>
+                </encryption>
+                <hash>
+                  <member>sha256</member>
+                </hash>
+                <dh-group>
+                  <member>group19</member>
+                </dh-group>
+                <lifetime>
+                  <hours>8</hours>
+                </lifetime>
+              </entry>
+              <entry name="Suite-B-GCM-256">
+                <encryption>
+                  <member>aes-256-cbc</member>
+                </encryption>
+                <hash>
+                  <member>sha384</member>
+                </hash>
+                <dh-group>
+                  <member>group20</member>
+                </dh-group>
+                <lifetime>
+                  <hours>8</hours>
+                </lifetime>
+              </entry>
+              <entry name="IKE-CSN">
+                <encryption>
+                  <member>aes-256-cbc</member>
+                </encryption>
+                <hash>
+                  <member>sha256</member>
+                </hash>
+                <dh-group>
+                  <member>group14</member>
+                </dh-group>
+                <lifetime>
+                  <hours>8</hours>
+                </lifetime>
+              </entry>
+            </ike-crypto-profiles>
+            <ipsec-crypto-profiles>
+              <entry name="default">
+                <esp>
+                  <encryption>
+                    <member>aes-128-cbc</member>
+                    <member>3des</member>
+                  </encryption>
+                  <authentication>
+                    <member>sha1</member>
+                  </authentication>
+                </esp>
+                <dh-group>group2</dh-group>
+                <lifetime>
+                  <hours>1</hours>
+                </lifetime>
+              </entry>
+              <entry name="Suite-B-GCM-128">
+                <esp>
+                  <encryption>
+                    <member>aes-128-gcm</member>
+                  </encryption>
+                  <authentication>
+                    <member>none</member>
+                  </authentication>
+                </esp>
+                <dh-group>group19</dh-group>
+                <lifetime>
+                  <hours>1</hours>
+                </lifetime>
+              </entry>
+              <entry name="Suite-B-GCM-256">
+                <esp>
+                  <encryption>
+                    <member>aes-256-gcm</member>
+                  </encryption>
+                  <authentication>
+                    <member>none</member>
+                  </authentication>
+                </esp>
+                <dh-group>group20</dh-group>
+                <lifetime>
+                  <hours>1</hours>
+                </lifetime>
+              </entry>
+              <entry name="IPSEC-CSN">
+                <esp>
+                  <encryption>
+                    <member>aes-256-cbc</member>
+                  </encryption>
+                  <authentication>
+                    <member>sha256</member>
+                  </authentication>
+                </esp>
+                <dh-group>group14</dh-group>
+                <lifetime>
+                  <hours>1</hours>
+                </lifetime>
+              </entry>
+            </ipsec-crypto-profiles>
+            <global-protect-app-crypto-profiles>
+              <entry name="default">
+                <encryption>
+                  <member>aes-128-cbc</member>
+                </encryption>
+                <authentication>
+                  <member>sha1</member>
+                </authentication>
+              </entry>
+            </global-protect-app-crypto-profiles>
+          </crypto-profiles>
+          <gateway>
+            <entry name="IKE-NY-BRU">
+              <protocol>
+                <version>ikev2</version>
+                <ikev2>
+                  <ike-crypto-profile>IKE-CSN</ike-crypto-profile>
+                  <dpd>
+                    <enable>yes</enable>
+                  </dpd>
+                </ikev2>
+              </protocol>
+              <local-address>
+                <interface>ethernet1/3</interface>
+                <ip>172.16.4.9/30</ip>
+              </local-address>
+              <peer-address>
+                <ip>172.16.1.5</ip>
+              </peer-address>
+              <authentication>
+                <pre-shared-key>
+                  <key>__SCHOOLLAB_IKE_PSK__</key>
+                </pre-shared-key>
+              </authentication>
+              <local-id>
+                <type>ipaddr</type>
+                <id>172.16.4.9</id>
+              </local-id>
+              <peer-id>
+                <type>ipaddr</type>
+                <id>172.16.1.5</id>
+              </peer-id>
+              <protocol-common>
+                <nat-traversal>
+                  <enable>yes</enable>
+                </nat-traversal>
+              </protocol-common>
+            </entry>
+          </gateway>
+        </ike>
+        <qos>
+          <profile>
+            <entry name="default">
+              <class-bandwidth-type>
+                <mbps>
+                  <class>
+                    <entry name="class1">
+                      <priority>real-time</priority>
+                    </entry>
+                    <entry name="class2">
+                      <priority>high</priority>
+                    </entry>
+                    <entry name="class3">
+                      <priority>high</priority>
+                    </entry>
+                    <entry name="class4">
+                      <priority>medium</priority>
+                    </entry>
+                    <entry name="class5">
+                      <priority>medium</priority>
+                    </entry>
+                    <entry name="class6">
+                      <priority>low</priority>
+                    </entry>
+                    <entry name="class7">
+                      <priority>low</priority>
+                    </entry>
+                    <entry name="class8">
+                      <priority>low</priority>
+                    </entry>
+                  </class>
+                </mbps>
+              </class-bandwidth-type>
+            </entry>
+          </profile>
+        </qos>
+        <virtual-router>
+          <entry name="default">
+            <protocol>
+              <bgp>
+                <enable>yes</enable>
+                <dampening-profile>
+                  <entry name="default">
+                    <cutoff>1.25</cutoff>
+                    <reuse>0.5</reuse>
+                    <max-hold-time>900</max-hold-time>
+                    <decay-half-life-reachable>300</decay-half-life-reachable>
+                    <decay-half-life-unreachable>900</decay-half-life-unreachable>
+                    <enable>yes</enable>
+                  </entry>
+                </dampening-profile>
+                <router-id>10.4.6.66</router-id>
+                <local-as>65004</local-as>
+                <install-route>yes</install-route>
+                <reject-default-route>no</reject-default-route>
+                <peer-group>
+                  <entry name="PROVIDER">
+                    <enable>yes</enable>
+                    <type>
+                      <ebgp />
+                    </type>
+                    <peer>
+                      <entry name="P-PRIMARY">
+                        <peer-as>65000</peer-as>
+                        <local-address>
+                          <interface>ethernet1/3</interface>
+                          <ip>172.16.4.9/30</ip>
+                        </local-address>
+                        <peer-address>
+                          <ip>172.16.4.10</ip>
+                        </peer-address>
+                        <enable>yes</enable>
+                        <connection-options>
+                          <keep-alive-interval>30</keep-alive-interval>
+                          <hold-time>90</hold-time>
+                          <multihop>1</multihop>
+                          <incoming-bgp-connection>
+                            <allow>yes</allow>
+                          </incoming-bgp-connection>
+                          <outgoing-bgp-connection>
+                            <allow>yes</allow>
+                          </outgoing-bgp-connection>
+                        </connection-options>
+                      </entry>
+                      <entry name="P-BACKUP">
+                        <peer-as>65000</peer-as>
+                        <local-address>
+                          <interface>ethernet1/4</interface>
+                          <ip>172.16.4.13/30</ip>
+                        </local-address>
+                        <peer-address>
+                          <ip>172.16.4.14</ip>
+                        </peer-address>
+                        <enable>yes</enable>
+                        <connection-options>
+                          <keep-alive-interval>30</keep-alive-interval>
+                          <hold-time>90</hold-time>
+                          <multihop>1</multihop>
+                          <incoming-bgp-connection>
+                            <allow>yes</allow>
+                          </incoming-bgp-connection>
+                          <outgoing-bgp-connection>
+                            <allow>yes</allow>
+                          </outgoing-bgp-connection>
+                        </connection-options>
+                      </entry>
+                    </peer>
+                  </entry>
+                </peer-group>
+                <policy>
+                  <import>
+                    <rules>
+                      <entry name="I-PRIMARY">
+                        <enable>yes</enable>
+                        <used-by>
+                          <member>PROVIDER</member>
+                        </used-by>
+                        <match>
+                          <address-prefix>
+                            <entry name="0.0.0.0/0">
+                              <exact>yes</exact>
+                            </entry>
+                          </address-prefix>
+                          <from-peer>
+                            <member>P-PRIMARY</member>
+                          </from-peer>
+                        </match>
+                        <action>
+                          <allow>
+                            <update>
+                              <local-preference>200</local-preference>
+                            </update>
+                          </allow>
+                        </action>
+                      </entry>
+                      <entry name="I-BACKUP">
+                        <enable>yes</enable>
+                        <used-by>
+                          <member>PROVIDER</member>
+                        </used-by>
+                        <match>
+                          <address-prefix>
+                            <entry name="0.0.0.0/0">
+                              <exact>yes</exact>
+                            </entry>
+                          </address-prefix>
+                          <from-peer>
+                            <member>P-BACKUP</member>
+                          </from-peer>
+                        </match>
+                        <action>
+                          <allow>
+                            <update>
+                              <local-preference>100</local-preference>
+                            </update>
+                          </allow>
+                        </action>
+                      </entry>
+                      <entry name="I-DENY-REST">
+                        <enable>yes</enable>
+                        <used-by>
+                          <member>PROVIDER</member>
+                        </used-by>
+                        <action>
+                          <deny />
+                        </action>
+                      </entry>
+                    </rules>
+                  </import>
+                  <export>
+                    <rules>
+                      <entry name="E-DENY-REST">
+                        <enable>yes</enable>
+                        <used-by>
+                          <member>PROVIDER</member>
+                        </used-by>
+                        <action>
+                          <deny />
+                        </action>
+                      </entry>
+                    </rules>
+                  </export>
+                </policy>
+              </bgp>
+              <ospf>
+                <router-id>10.4.6.66</router-id>
+                <enable>yes</enable>
+                <reject-default-route>yes</reject-default-route>
+                <allow-redist-default-route>yes</allow-redist-default-route>
+                <area>
+                  <entry name="0.0.0.0">
+                    <type>
+                      <normal />
+                    </type>
+                    <interface>
+                      <entry name="loopback.1">
+                        <enable>yes</enable>
+                        <passive>yes</passive>
+                        <link-type>
+                          <broadcast />
+                        </link-type>
+                        <metric>10</metric>
+                        <hello-interval>10</hello-interval>
+                        <dead-counts>4</dead-counts>
+                      </entry>
+                      <entry name="tunnel.2">
+                        <enable>yes</enable>
+                        <passive>no</passive>
+                        <link-type>
+                          <p2p />
+                        </link-type>
+                        <metric>10</metric>
+                        <hello-interval>10</hello-interval>
+                        <dead-counts>4</dead-counts>
+                      </entry>
+                      <entry name="ethernet1/1">
+                        <enable>yes</enable>
+                        <passive>no</passive>
+                        <link-type>
+                          <broadcast />
+                        </link-type>
+                        <metric>10</metric>
+                        <hello-interval>10</hello-interval>
+                        <dead-counts>4</dead-counts>
+                      </entry>
+                      <entry name="ethernet1/2">
+                        <enable>yes</enable>
+                        <passive>no</passive>
+                        <link-type>
+                          <broadcast />
+                        </link-type>
+                        <metric>10</metric>
+                        <hello-interval>10</hello-interval>
+                        <dead-counts>4</dead-counts>
+                      </entry>
+                    </interface>
+                  </entry>
+                </area>
+                <export-rules>
+                  <entry name="DEF-BGP">
+                    <new-path-type>ext-2</new-path-type>
+                    <metric>10</metric>
+                  </entry>
+                </export-rules>
+              </ospf>
+              <redist-profile>
+                <entry name="DEF-BGP">
+                  <priority>10</priority>
+                  <action>
+                    <redist />
+                  </action>
+                  <filter>
+                    <type>
+                      <member>bgp</member>
+                    </type>
+                    <destination>
+                      <member>0.0.0.0/0</member>
+                    </destination>
+                  </filter>
+                </entry>
+              </redist-profile>
+            </protocol>
+            <interface>
+              <member>loopback.1</member>
+              <member>tunnel.1</member>
+              <member>tunnel.2</member>
+              <member>ethernet1/1</member>
+              <member>ethernet1/2</member>
+              <member>ethernet1/3</member>
+              <member>ethernet1/4</member>
+            </interface>
+            <routing-table>
+              <ip>
+                <static-route>
+                  <entry name="LAN-RES-1">
+                    <nexthop>
+                      <ip-address>172.16.4.2</ip-address>
+                    </nexthop>
+                    <destination>10.4.0.0/22</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                    <interface>ethernet1/1</interface>
+                  </entry>
+                  <entry name="LAN-RES2-1">
+                    <nexthop>
+                      <ip-address>172.16.4.6</ip-address>
+                    </nexthop>
+                    <destination>10.4.0.0/22</destination>
+                    <admin-dist>210</admin-dist>
+                    <metric>20</metric>
+                    <interface>ethernet1/2</interface>
+                  </entry>
+                  <entry name="LAN-RES-2">
+                    <nexthop>
+                      <ip-address>172.16.4.2</ip-address>
+                    </nexthop>
+                    <destination>10.4.4.0/24</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                    <interface>ethernet1/1</interface>
+                  </entry>
+                  <entry name="LAN-RES2-2">
+                    <nexthop>
+                      <ip-address>172.16.4.6</ip-address>
+                    </nexthop>
+                    <destination>10.4.4.0/24</destination>
+                    <admin-dist>210</admin-dist>
+                    <metric>20</metric>
+                    <interface>ethernet1/2</interface>
+                  </entry>
+                  <entry name="LAN-RES-3">
+                    <nexthop>
+                      <ip-address>172.16.4.2</ip-address>
+                    </nexthop>
+                    <destination>10.4.5.0/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                    <interface>ethernet1/1</interface>
+                  </entry>
+                  <entry name="LAN-RES2-3">
+                    <nexthop>
+                      <ip-address>172.16.4.6</ip-address>
+                    </nexthop>
+                    <destination>10.4.5.0/26</destination>
+                    <admin-dist>210</admin-dist>
+                    <metric>20</metric>
+                    <interface>ethernet1/2</interface>
+                  </entry>
+                  <entry name="LAN-RES-4">
+                    <nexthop>
+                      <ip-address>172.16.4.2</ip-address>
+                    </nexthop>
+                    <destination>10.4.5.64/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                    <interface>ethernet1/1</interface>
+                  </entry>
+                  <entry name="LAN-RES2-4">
+                    <nexthop>
+                      <ip-address>172.16.4.6</ip-address>
+                    </nexthop>
+                    <destination>10.4.5.64/26</destination>
+                    <admin-dist>210</admin-dist>
+                    <metric>20</metric>
+                    <interface>ethernet1/2</interface>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-1">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.0.0/22</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-2">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.4.0/24</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-3">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.5.0/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-4">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.5.64/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-5">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.3.0.0/22</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-6">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.3.4.0/24</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-7">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.3.5.0/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-8">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.3.5.64/26</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-FAIL-CLOSED-10">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.6.64/32</destination>
+                    <admin-dist>200</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="VPN-PEER">
+                    <nexthop>
+                      <ip-address>172.16.4.10</ip-address>
+                    </nexthop>
+                    <destination>172.16.1.5/32</destination>
+                    <admin-dist>10</admin-dist>
+                    <metric>10</metric>
+                    <interface>ethernet1/3</interface>
+                  </entry>
+                  <entry name="GRE-PEER">
+                    <interface>tunnel.1</interface>
+                    <nexthop>
+                      <ip-address>172.16.1.17</ip-address>
+                    </nexthop>
+                    <destination>10.1.6.65/32</destination>
+                    <admin-dist>10</admin-dist>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="GRE-PEER-DROP">
+                    <nexthop>
+                      <discard />
+                    </nexthop>
+                    <destination>10.1.6.65/32</destination>
+                    <admin-dist>20</admin-dist>
+                    <metric>20</metric>
+                  </entry>
+                </static-route>
+              </ip>
+            </routing-table>
+          </entry>
+        </virtual-router>
+        <tunnel>
+          <ipsec>
+            <entry name="IPSEC-NY-BRU">
+              <tunnel-interface>tunnel.1</tunnel-interface>
+              <auto-key>
+                <ike-gateway>
+                  <entry name="IKE-NY-BRU" />
+                </ike-gateway>
+                <ipsec-crypto-profile>IPSEC-CSN</ipsec-crypto-profile>
+              </auto-key>
+              <ipsec-mode>tunnel</ipsec-mode>
+              <enable-gre-encapsulation>yes</enable-gre-encapsulation>
+            </entry>
+          </ipsec>
+          <gre>
+            <entry name="GRE-NY-BRU">
+              <tunnel-interface>tunnel.2</tunnel-interface>
+              <local-address>
+                <interface>loopback.1</interface>
+                <ip>10.4.6.66/32</ip>
+              </local-address>
+              <peer-address>
+                <ip>10.1.6.65</ip>
+              </peer-address>
+              <ttl>64</ttl>
+              <keep-alive>
+                <enable>yes</enable>
+                <interval>10</interval>
+                <retry>3</retry>
+                <hold-timer>5</hold-timer>
+              </keep-alive>
+            </entry>
+          </gre>
+        </tunnel>
+        <lldp>
+          <enable>yes</enable>
+        </lldp>
+      </network>
+      <deviceconfig>
+        <system>
+          <type>
+            <dhcp-client>
+              <send-hostname>yes</send-hostname>
+              <send-client-id>no</send-client-id>
+              <accept-dhcp-hostname>no</accept-dhcp-hostname>
+              <accept-dhcp-domain>no</accept-dhcp-domain>
+            </dhcp-client>
+          </type>
+          <update-server>updates.paloaltonetworks.com</update-server>
+          <update-schedule>
+            <threats>
+              <recurring>
+                <weekly>
+                  <day-of-week>wednesday</day-of-week>
+                  <at>01:02</at>
+                  <action>download-only</action>
+                </weekly>
+              </recurring>
+            </threats>
+          </update-schedule>
+          <timezone>Europe/Brussels</timezone>
+          <service>
+            <disable-telnet>yes</disable-telnet>
+            <disable-http>yes</disable-http>
+          </service>
+          <hostname>FW-BRU</hostname>
+          <route>
+            <service>
+              <entry name="syslog">
+                <source>
+                  <interface>loopback.1</interface>
+                  <address>10.4.6.66/32</address>
+                </source>
+              </entry>
+              <entry name="ntp">
+                <source>
+                  <interface>loopback.1</interface>
+                  <address>10.4.6.66/32</address>
+                </source>
+              </entry>
+            </service>
+          </route>
+          <ntp-servers>
+            <primary-ntp-server>
+              <ntp-server-address>10.4.5.3</ntp-server-address>
+              <authentication-type>
+                <none />
+              </authentication-type>
+            </primary-ntp-server>
+          </ntp-servers>
+        </system>
+        <setting>
+          <config>
+            <rematch>yes</rematch>
+          </config>
+          <management>
+            <hostname-type-in-syslog>FQDN</hostname-type-in-syslog>
+          </management>
+          <auto-mac-detect>yes</auto-mac-detect>
+        </setting>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <application />
+          <application-group />
+          <zone>
+            <entry name="TRUST">
+              <network>
+                <layer3>
+                  <member>loopback.1</member>
+                  <member>ethernet1/1</member>
+                  <member>ethernet1/2</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="UNTRUST">
+              <network>
+                <layer3>
+                  <member>ethernet1/3</member>
+                  <member>ethernet1/4</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="VPN-IPSEC">
+              <network>
+                <layer3>
+                  <member>tunnel.1</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="VPN-GRE">
+              <network>
+                <layer3>
+                  <member>tunnel.2</member>
+                </layer3>
+              </network>
+            </entry>
+          </zone>
+          <service>
+            <entry name="LAB-NTP">
+              <protocol>
+                <udp>
+                  <port>123</port>
+                </udp>
+              </protocol>
+            </entry>
+            <entry name="CSN-SNMP-UDP161">
+              <protocol>
+                <udp>
+                  <port>161</port>
+                </udp>
+              </protocol>
+            </entry>
+          </service>
+          <service-group />
+          <schedule />
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="VPN01-IKE" uuid="0bde729c-ffbc-4d70-8e52-4c04a159816a">
+                  <from>
+                    <member>UNTRUST</member>
+                  </from>
+                  <to>
+                    <member>UNTRUST</member>
+                  </to>
+                  <source>
+                    <member>172.16.1.5</member>
+                  </source>
+                  <destination>
+                    <member>172.16.4.9</member>
+                  </destination>
+                  <application>
+                    <member>ike</member>
+                    <member>ipsec-esp</member>
+                    <member>ipsec-esp-udp</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="VPN02-GRE" uuid="7f26a158-627d-4f85-9ae8-9fff071a6e71">
+                  <from>
+                    <member>TRUST</member>
+                    <member>VPN-IPSEC</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>VPN-IPSEC</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>10.4.6.66</member>
+                    <member>10.1.6.65</member>
+                  </source>
+                  <destination>
+                    <member>10.4.6.66</member>
+                    <member>10.1.6.65</member>
+                  </destination>
+                  <application>
+                    <member>gre</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="VPN03-OSPF" uuid="df7d2aa3-c6f7-468d-8b7e-d67dce914ce3">
+                  <from>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>172.16.1.12/30</member>
+                  </source>
+                  <destination>
+                    <member>224.0.0.5</member>
+                    <member>224.0.0.6</member>
+                  </destination>
+                  <application>
+                    <member>ospf</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S00-BGP" uuid="b3643d8b-d35c-4fc8-9e64-a89ee67e0a1a">
+                  <from>
+                    <member>UNTRUST</member>
+                  </from>
+                  <to>
+                    <member>UNTRUST</member>
+                  </to>
+                  <source>
+                    <member>172.16.4.10</member>
+                    <member>172.16.4.14</member>
+                  </source>
+                  <destination>
+                    <member>172.16.4.9</member>
+                    <member>172.16.4.13</member>
+                  </destination>
+                  <application>
+                    <member>bgp</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S00-OSPF" uuid="eb6a7c8f-c177-48aa-a9a0-fd32760a4552">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                  </to>
+                  <source>
+                    <member>172.16.4.2</member>
+                    <member>172.16.4.6</member>
+                  </source>
+                  <destination>
+                    <member>224.0.0.5</member>
+                    <member>224.0.0.6</member>
+                    <member>172.16.4.1</member>
+                    <member>172.16.4.5</member>
+                  </destination>
+                  <application>
+                    <member>ospf</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S01-ADMIN" uuid="28f9430d-f1c2-4a71-a4da-ea7ab4018138">
+                  <from>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>MGMT-ALL</member>
+                  </source>
+                  <destination>
+                    <member>SITE-LOCAL</member>
+                    <member>SITE-REMOTE</member>
+                    <member>PROVIDER-WAN</member>
+                  </destination>
+                  <application>
+                    <member>ssh</member>
+                    <member>ssl</member>
+                    <member>ping</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S02-MONITOR" uuid="556a9f3b-da31-4630-bebe-a8fb735cda99">
+                  <from>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>10.4.5.66</member>
+                  </source>
+                  <destination>
+                    <member>SITE-LOCAL</member>
+                    <member>SITE-REMOTE</member>
+                    <member>PROVIDER-WAN</member>
+                  </destination>
+                  <application>
+                    <member>snmp</member>
+                    <member>ping</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S02A-ZABBIX-FWNY-SNMP" uuid="b5ac51ef-fef3-49e0-b1b3-cbf882071117">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>10.4.5.66</member>
+                  </source>
+                  <destination>
+                    <member>172.16.1.1</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>CSN-SNMP-UDP161</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                  <description>SNMPv3 Zabbix to FW-NY via GRE only</description>
+                </entry>
+                <entry name="S03-SYSLOG" uuid="46025ce3-8248-44d6-b87e-9b268e87634c">
+                  <from>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>INFRA</member>
+                    <member>MGMT-ALL</member>
+                  </source>
+                  <destination>
+                    <member>10.4.5.67</member>
+                  </destination>
+                  <application>
+                    <member>syslog</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S04-TFTP" uuid="881e2ba8-16cd-489f-957c-39c5bc91485a">
+                  <from>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>INFRA</member>
+                    <member>MGMT-ALL</member>
+                  </source>
+                  <destination>
+                    <member>10.4.5.67</member>
+                  </destination>
+                  <application>
+                    <member>tftp</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S06-DNS-LAB" uuid="664b62b4-727b-446f-b428-1e5af3e06165">
+                  <from>
+                    <member>TRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>NY-V10</member>
+                    <member>NY-V20</member>
+                    <member>CHI-V10</member>
+                    <member>CHI-V20</member>
+                  </source>
+                  <destination>
+                    <member>10.4.5.65</member>
+                  </destination>
+                  <application>
+                    <member>dns</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S07-NTP-LAB" uuid="a563acbc-adbd-4c24-ab65-5054aed24c06">
+                  <from>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                    <member>UNTRUST</member>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>10.1.5.1</member>
+                    <member>10.1.5.2</member>
+                    <member>10.1.5.62</member>
+                    <member>10.1.6.65</member>
+                    <member>10.3.5.1</member>
+                    <member>10.3.5.62</member>
+                    <member>10.4.5.1</member>
+                    <member>10.4.5.2</member>
+                    <member>10.4.5.60</member>
+                    <member>10.4.5.61</member>
+                    <member>10.4.5.62</member>
+                    <member>10.4.5.65</member>
+                    <member>10.4.5.66</member>
+                    <member>10.4.5.67</member>
+                    <member>10.4.6.66</member>
+                    <member>172.16.4.10</member>
+                    <member>172.16.4.14</member>
+                    <member>172.16.1.13</member>
+                  </source>
+                  <destination>
+                    <member>10.4.5.3</member>
+                  </destination>
+                  <application>
+                    <member>ntp</member>
+                  </application>
+                  <service>
+                    <member>LAB-NTP</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S10-DATA-SEGMENT" uuid="ef7ae208-03fb-4f28-a99a-200e11adeb11">
+                  <from>
+                    <member>any</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>DATA-ALL</member>
+                  </source>
+                  <destination>
+                    <member>DATA-ALL</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>deny</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S11-DATA-MGMT" uuid="e7e1152c-8f02-4266-b3fa-323a68a88f5f">
+                  <from>
+                    <member>any</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>DATA-ALL</member>
+                  </source>
+                  <destination>
+                    <member>MGMT-ALL</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>deny</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S12-DATA-OUT" uuid="c69c558b-5848-4bd4-9f17-fdba35290f2d">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>UNTRUST</member>
+                  </to>
+                  <source>
+                    <member>BRU-V10</member>
+                    <member>BRU-V20</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>web-browsing</member>
+                    <member>ssl</member>
+                    <member>ping</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <rule-type>universal</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+                <entry name="S02B-PCADMIN-FWNY" uuid="f9835637-8210-4283-a4b2-e2da054321de">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>10.4.5.3</member>
+                  </source>
+                  <destination>
+                    <member>172.16.1.1</member>
+                  </destination>
+                  <application>
+                    <member>ping</member>
+                    <member>ssl</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                </entry>
+                <entry name="ALLOW-BRU-NY-PING-OUT" uuid="d624be96-8358-4913-a4df-cb29bb049932">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>VPN-IPSEC</member>
+                  </to>
+                  <source>
+                    <member>10.4.6.66/32</member>
+                  </source>
+                  <destination>
+                    <member>10.1.6.65/32</member>
+                  </destination>
+                  <application>
+                    <member>ping</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                </entry>
+                <entry name="S99-DENY" uuid="93e3c25c-1611-4a14-9420-fc319d5bdcd2">
+                  <from>
+                    <member>any</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>deny</action>
+                  <rule-type>interzone</rule-type>
+                  <log-end>yes</log-end>
+                  <log-setting>CSN-TRAFFIC</log-setting>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="N01-VPN-NONAT" uuid="e0bff869-b90a-435c-a278-b11d4c42fe2d">
+                  <from>
+                    <member>TRUST</member>
+                    <member>VPN-IPSEC</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>VPN-IPSEC</member>
+                  </to>
+                  <source>
+                    <member>SITE-LOCAL</member>
+                  </source>
+                  <destination>
+                    <member>SITE-REMOTE</member>
+                  </destination>
+                  <service>any</service>
+                </entry>
+                <entry name="N02-GRE-NONAT" uuid="37566a46-a77d-4a95-8264-505a707e663d">
+                  <from>
+                    <member>TRUST</member>
+                    <member>VPN-IPSEC</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>VPN-GRE</member>
+                  </to>
+                  <source>
+                    <member>SITE-LOCAL</member>
+                  </source>
+                  <destination>
+                    <member>SITE-REMOTE</member>
+                  </destination>
+                  <service>any</service>
+                </entry>
+                <entry name="N03-TRUST-NONAT" uuid="149a7dfd-986c-415d-8c6b-73cc42377406">
+                  <from>
+                    <member>TRUST</member>
+                    <member>VPN-IPSEC</member>
+                    <member>VPN-GRE</member>
+                  </from>
+                  <to>
+                    <member>TRUST</member>
+                  </to>
+                  <source>
+                    <member>SITE-LOCAL</member>
+                  </source>
+                  <destination>
+                    <member>SITE-REMOTE</member>
+                  </destination>
+                  <service>any</service>
+                </entry>
+                <entry name="N10-PAT-PRIMARY" uuid="75d5c3c8-524e-41f3-acc0-0eb9398697ee">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>UNTRUST</member>
+                  </to>
+                  <source>
+                    <member>SITE-LOCAL</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <interface-address>
+                        <interface>ethernet1/3</interface>
+                        <ip>172.16.4.9/30</ip>
+                      </interface-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                  <to-interface>ethernet1/3</to-interface>
+                </entry>
+                <entry name="N11-PAT-BACKUP" uuid="f282885e-7f0d-42b9-b833-394dc5c1d0aa">
+                  <from>
+                    <member>TRUST</member>
+                  </from>
+                  <to>
+                    <member>UNTRUST</member>
+                  </to>
+                  <source>
+                    <member>SITE-LOCAL</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <interface-address>
+                        <interface>ethernet1/4</interface>
+                        <ip>172.16.4.13/30</ip>
+                      </interface-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                  <to-interface>ethernet1/4</to-interface>
+                </entry>
+              </rules>
+            </nat>
+          </rulebase>
+          <address>
+            <entry name="NY-V10">
+              <ip-netmask>10.1.0.0/22</ip-netmask>
+            </entry>
+            <entry name="NY-V20">
+              <ip-netmask>10.1.4.0/24</ip-netmask>
+            </entry>
+            <entry name="NY-V100">
+              <ip-netmask>10.1.5.0/26</ip-netmask>
+            </entry>
+            <entry name="NY-V200">
+              <ip-netmask>10.1.5.64/26</ip-netmask>
+            </entry>
+            <entry name="CHI-V10">
+              <ip-netmask>10.3.0.0/22</ip-netmask>
+            </entry>
+            <entry name="CHI-V20">
+              <ip-netmask>10.3.4.0/24</ip-netmask>
+            </entry>
+            <entry name="CHI-V100">
+              <ip-netmask>10.3.5.0/26</ip-netmask>
+            </entry>
+            <entry name="CHI-V200">
+              <ip-netmask>10.3.5.64/26</ip-netmask>
+            </entry>
+            <entry name="BRU-V10">
+              <ip-netmask>10.4.0.0/22</ip-netmask>
+            </entry>
+            <entry name="BRU-V20">
+              <ip-netmask>10.4.4.0/24</ip-netmask>
+            </entry>
+            <entry name="BRU-V100">
+              <ip-netmask>10.4.5.0/26</ip-netmask>
+            </entry>
+            <entry name="BRU-V200">
+              <ip-netmask>10.4.5.64/26</ip-netmask>
+            </entry>
+            <entry name="NY-FW-LO">
+              <ip-netmask>10.1.6.65/32</ip-netmask>
+            </entry>
+            <entry name="NY-DHCP-LO">
+              <ip-netmask>10.1.6.64/32</ip-netmask>
+            </entry>
+            <entry name="BRU-FW-LO">
+              <ip-netmask>10.4.6.66/32</ip-netmask>
+            </entry>
+            <entry name="P-NY-PRIMARY">
+              <ip-netmask>172.16.1.6/32</ip-netmask>
+            </entry>
+            <entry name="P-NY-BACKUP">
+              <ip-netmask>172.16.1.10/32</ip-netmask>
+            </entry>
+            <entry name="P-BRU-PRIMARY">
+              <ip-netmask>172.16.4.10/32</ip-netmask>
+            </entry>
+            <entry name="P-BRU-BACKUP">
+              <ip-netmask>172.16.4.14/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H1">
+              <ip-netmask>10.1.5.62/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H2">
+              <ip-netmask>10.3.5.62/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H3">
+              <ip-netmask>10.1.5.1/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H4">
+              <ip-netmask>10.3.5.1/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H5">
+              <ip-netmask>10.4.5.60/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H6">
+              <ip-netmask>10.4.5.61/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H7">
+              <ip-netmask>10.4.5.1/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H8">
+              <ip-netmask>10.4.5.2/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H9">
+              <ip-netmask>10.1.6.65/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H10">
+              <ip-netmask>10.4.6.66/32</ip-netmask>
+            </entry>
+            <entry name="INFRA-H11">
+              <ip-netmask>172.16.1.6/32</ip-netmask>
+            </entry>
+          </address>
+          <address-group>
+            <entry name="DATA-ALL">
+              <static>
+                <member>NY-V10</member>
+                <member>NY-V20</member>
+                <member>CHI-V10</member>
+                <member>CHI-V20</member>
+                <member>BRU-V10</member>
+                <member>BRU-V20</member>
+              </static>
+            </entry>
+            <entry name="MGMT-ALL">
+              <static>
+                <member>NY-V100</member>
+                <member>CHI-V100</member>
+                <member>BRU-V100</member>
+              </static>
+            </entry>
+            <entry name="SERVERS-ALL">
+              <static>
+                <member>NY-V200</member>
+                <member>CHI-V200</member>
+                <member>BRU-V200</member>
+              </static>
+            </entry>
+            <entry name="PROVIDER-WAN">
+              <static>
+                <member>P-NY-PRIMARY</member>
+                <member>P-NY-BACKUP</member>
+                <member>P-BRU-PRIMARY</member>
+                <member>P-BRU-BACKUP</member>
+              </static>
+            </entry>
+            <entry name="SITE-LOCAL">
+              <static>
+                <member>BRU-V10</member>
+                <member>BRU-V20</member>
+                <member>BRU-V100</member>
+                <member>BRU-V200</member>
+                <member>BRU-FW-LO</member>
+              </static>
+            </entry>
+            <entry name="SITE-REMOTE">
+              <static>
+                <member>NY-V10</member>
+                <member>NY-V20</member>
+                <member>NY-V100</member>
+                <member>NY-V200</member>
+                <member>CHI-V10</member>
+                <member>CHI-V20</member>
+                <member>CHI-V100</member>
+                <member>CHI-V200</member>
+                <member>NY-FW-LO</member>
+                <member>NY-DHCP-LO</member>
+              </static>
+            </entry>
+            <entry name="INFRA">
+              <static>
+                <member>INFRA-H1</member>
+                <member>INFRA-H2</member>
+                <member>INFRA-H3</member>
+                <member>INFRA-H4</member>
+                <member>INFRA-H5</member>
+                <member>INFRA-H6</member>
+                <member>INFRA-H7</member>
+                <member>INFRA-H8</member>
+                <member>INFRA-H9</member>
+                <member>INFRA-H10</member>
+                <member>INFRA-H11</member>
+              </static>
+            </entry>
+          </address-group>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

@@ -1,0 +1,3 @@
+set pcname PC-BRU2
+sleep 8
+dhcp

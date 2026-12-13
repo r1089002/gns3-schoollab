@@ -1,0 +1,9 @@
+zone "allsafe.test" {
+    type primary;
+    file "/etc/bind/zones/db.allsafe.test";
+};
+
+zone "5.4.10.in-addr.arpa" {
+    type primary;
+    file "/etc/bind/zones/db.10.4.5";
+};

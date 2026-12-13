@@ -1,0 +1,11 @@
+$TTL 3600
+@ IN SOA dns.allsafe.test. hostmaster.allsafe.test. (2026121201 3600 900 1209600 3600)
+@           IN NS    dns.allsafe.test.
+dns         IN A     10.4.5.65
+dhcp-dns    IN CNAME dns
+dhcp-bru    IN CNAME dns
+zabbix-bru  IN A     10.4.5.66
+zabbix      IN CNAME zabbix-bru
+tftpd64-bru IN A     10.4.5.67
+tftp        IN CNAME tftpd64-bru
+syslog      IN CNAME tftpd64-bru

@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+services/ip-terminal/start-schoollab-client text eol=lf
+*.gns3project binary
+*.png binary

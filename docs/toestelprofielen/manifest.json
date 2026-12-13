@@ -1,0 +1,95 @@
+{
+  "gns3_version": "3.1.0a6",
+  "artifacts": [
+    {
+      "file": "gns3_server-3.1.0a6-py3-none-any.whl",
+      "kind": "server",
+      "title": "GNS3 Server 3.1.0 alpha 6",
+      "source": "https://pypi.org/project/gns3-server/3.1.0a6/",
+      "sha256": "4c682a6a8dbf037e816c0a8f3a417dde25d59dc4601b1d7b84eee47801974b95"
+    },
+    {
+      "file": "vios-adventerprisek9-m.spa.159-3.m12.qcow2",
+      "kind": "qemu",
+      "title": "Cisco IOSv 15.9(3)M12",
+      "source": null,
+      "access": "Vraag de exacte IOSv-release aan schoolsoftwarebeheer of de licentiehouder met gebruiksrecht voor deze GNS3-server",
+      "sha256": "6e69e78503e99326de07479c0458878c30dd225526bce34e0e949e24c0da4260",
+      "nodes": ["R-CHI1", "R-NY", "R-Provider"]
+    },
+    {
+      "file": "Project2026_24Fa_HPET_compact_r2_1485feaa.qcow2",
+      "kind": "qemu",
+      "title": "Schoolvariant 24 × FastEthernet",
+      "equivalent_filenames": ["Project2026_24Fa_v9_1485feaa.qcow2"],
+      "source": null,
+      "access": "Vraag de exacte gewijzigde IOSvL2-image aan de school/licentiehouder",
+      "sha256": "1485feaac284715d6846ba33202d35d377fd97d85ce7c43eec143f98b6c56c71",
+      "nodes": ["S-CHI", "S-NY", "SW-BRU-ACC1", "SW-BRU-ACC2"]
+    },
+    {
+      "file": "Project2026_48Gi_0-0_v9_r5_LACP_FAST_6caeac8d.qcow2",
+      "kind": "qemu",
+      "title": "Schoolvariant 48 × GigabitEthernet · r5 LACP FAST",
+      "source": null,
+      "access": "Vraag de basisrelease aan de school/licentiehouder. De originele twee nodes hadden inmiddels zelfstandige runtime-schijven.",
+      "sha256": "6caeac8d0454674b8426fd10e05a7d7854cd16c72699e91bf9856b3734ecdcda",
+      "checksum_origin": "Vastgelegde releasehash, geen nieuwe uitlezing van de basisrelease",
+      "nodes": ["SW-BRU-CORE1", "SW-BRU-CORE2"]
+    },
+    {
+      "file": "PA-VM-11.2.5.qcow2",
+      "kind": "qemu",
+      "title": "Palo Alto VM-Series · PAN-OS 11.2.5",
+      "source": "https://support.paloaltonetworks.com/",
+      "access": "Eigen PAN-OS KVM-image via Customer Support Portal. De lokaal gebruikte bestandsnaam kan afwijken van de distributienaam.",
+      "sha256": "f42b5471662a0196409e59ddb818cca8ddbefeb32b1e7a5d30b3d74a19276402",
+      "nodes": ["FW-BRU", "FW-NY"]
+    },
+    {
+      "file": "schoollab-dhcp-dns.qcow2",
+      "kind": "qemu",
+      "title": "Ubuntu 24.04 LTS · DHCP en DNS",
+      "source": "https://releases.ubuntu.com/noble/",
+      "access": "Bouw lokaal vanaf Ubuntu Server ISO met de meegeleverde dienstbestanden",
+      "sha256": null,
+      "nodes": ["DHCP-DNS-UBUNTU"]
+    },
+    {
+      "file": "schoollab-zabbix.qcow2",
+      "kind": "qemu",
+      "title": "Ubuntu 24.04 LTS · Zabbix en Grafana",
+      "source": "https://releases.ubuntu.com/noble/",
+      "access": "Bouw lokaal vanaf Ubuntu Server ISO met de serverhandleiding",
+      "sha256": null,
+      "nodes": ["ZABBIX-BRU"]
+    },
+    {
+      "file": "schoollab-tftpd64.qcow2",
+      "kind": "qemu",
+      "title": "Windows Server 2022 Core · TFTPD64 en Syslog",
+      "source": "https://www.microsoft.com/en-us/evalcenter/evaluate-windows-server-2022",
+      "access": "Bouw lokaal met een eigen Windows Server ISO en een toegestane TFTPD64-installer",
+      "sha256": null,
+      "nodes": ["TFTPD64-BRU"]
+    },
+    {
+      "file": "gns3/webterm:latest",
+      "kind": "docker",
+      "title": "Webterm voor beheer",
+      "source": "https://hub.docker.com/r/gns3/webterm",
+      "access": "Download via Docker op de GNS3-compute",
+      "sha256": null,
+      "nodes": ["PC-ADMIN"]
+    },
+    {
+      "file": "schoollab/ip-terminal:1.0",
+      "kind": "docker",
+      "title": "IP Terminal voor de vier clients",
+      "source": "../services/ip-terminal/Dockerfile",
+      "access": "Bouw op de GNS3-compute met de meegeleverde Dockerfile",
+      "sha256": null,
+      "nodes": ["PC-BRU1", "PC-BRU2", "PC-NY", "PC-CHI"]
+    }
+  ]
+}

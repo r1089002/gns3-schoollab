@@ -1,0 +1,59 @@
+# Leesbaar profiel voor DHCP/DNS-beheer: dezelfde regels in beide modi.
+# Alleen weergave; native controles bepalen de geldigheid van de configuratie.
+# Commentaar lichtgrijs, sleutels cyaan, waarden groen, getallen geel.
+set titlecolor black,cyan
+set statuscolor black,white
+set numbercolor white
+set keycolor brightwhite
+set functioncolor white
+set selectedcolor black,cyan
+set errorcolor brightwhite,red
+
+syntax lab-kea
+comment "//"
+color brightwhite "[][{},:]"
+color yellow ":[[:blank:]]*-?[0-9]+([.][0-9]+)?"
+color green ""([^"\\]|\\.)*""
+color brightcyan ""([^"\\]|\\.)*"[[:blank:]]*:"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?"
+color green "\<(true|false|null)\>"
+color white "//.*$"
+color white start="/\*" end="\*/"
+color brightyellow "^[[:blank:]]*(//|\*|/\*)?.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
+
+syntax lab-bind
+comment "//"
+color brightcyan "\<(acl|options|zone|type|file|directory|listen-on|listen-on-v6|allow-query|allow-transfer|allow-recursion|allow-query-cache|forwarders|recursion|dnssec-validation)\>"
+color green ""([^"\\]|\\.)*""
+color green "\<(yes|no|none|any|master|slave|primary|secondary|auto)\>"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?"
+color brightwhite "[{};]"
+color white "//.*$|^[[:blank:]]*#.*$"
+color white start="/\*" end="\*/"
+color brightyellow "^[[:blank:]]*//.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
+
+syntax lab-zone
+comment ";"
+color brightcyan "\<(IN|SOA|NS|A|AAAA|PTR|CNAME|MX|TXT|SRV|CAA)\>"
+color brightcyan "\$(TTL|ORIGIN|INCLUDE)"
+color yellow "\<[0-9]+[hHdDwWmMsS]?\>"
+color green "[[:alnum:]_*-]+(\.[[:alnum:]_*-]+)+\.?"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}"
+color white ";.*$"
+color brightyellow "^[[:blank:]]*;.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
+
+syntax lab-firewall
+comment "#"
+color brightcyan "^[[:blank:]]*[[:alnum:]_]+[[:blank:]]*="
+color green "=[[:blank:]]*.*$"
+color brightgreen "\<(ja|allow|tcp|udp)\>"
+color yellow "\<nee\>|=[[:blank:]]*[0-9]+"
+color red "\<(deny|reject)\>"
+color brightgreen "([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?"
+color brightwhite "^\[[^][]+\]$"
+color white "^[[:blank:]]*#.*$"
+color brightyellow "^[[:blank:]]*#.*(TEMPLATE|NIET ACTIEF|LET OP).*"
+color yellow "<[[:alnum:]_/-][^>]*>"
