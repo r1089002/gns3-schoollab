@@ -1,6 +1,6 @@
 # Gebruik je eigen GNS3-project
 
-GNS3 staat al op je pc of server. Je kiest zelf welke onderdelen je toevoegt. Je hebt geen toegang tot de voorbeeldserver nodig. Voor deze privérepo moet je met je eigen GitHub-account zijn aangemeld en toegang hebben.
+GNS3 staat al op je pc of server. Je kiest zelf welke onderdelen je toevoegt. Je kunt alle voorbeelden en downloads zonder GitHub-account bekijken en gebruiken in je eigen lab.
 
 ## Kies je startpunt
 
